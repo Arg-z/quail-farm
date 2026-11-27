@@ -2,19 +2,10 @@ import type { Action, Event, GameState, Quail } from './types.js';
 import * as P from './params.js';
 import { rngFor } from './rng.js';
 import { ApiError } from './errors.js';
-import { pushLog, quailTier, refreshDerived, rollMarket, rollWeather } from './state.js';
+import { pushLog, quailTier, refreshDerived, rollMarket, rollWeather, syncClock } from './state.js';
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-
-function syncClock(state: GameState): void {
-  const t = state.clock.totalMinutes;
-  const day = Math.floor(t / P.DAY_MINUTES) + 1;
-  const rest = t - (day - 1) * P.DAY_MINUTES;
-  state.clock.day = day;
-  state.clock.hour = Math.floor(rest / 60) % 24;
-  state.clock.minute = Math.floor(rest % 60);
-}
 
 function trimLog(state: GameState): void {
   if (state.log.length > 100) state.log.splice(0, state.log.length - 100);

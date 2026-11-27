@@ -117,10 +117,28 @@ export function refreshDerived(state: GameState): void {
 }
 
 /**
+ * Hitung ulang `day`/`hour`/`minute` dari `clock.totalMinutes` (sumber
+ * kebenaran waktu). Dipakai `tick` tiap sub-step dan `normalizeState` saat
+ * memuat save, supaya field turunan itu tidak pernah menyimpang.
+ */
+export function syncClock(state: GameState): void {
+  const t = state.clock.totalMinutes;
+  const day = Math.floor(t / P.DAY_MINUTES) + 1;
+  const rest = t - (day - 1) * P.DAY_MINUTES;
+  state.clock.day = day;
+  state.clock.hour = Math.floor(rest / 60) % 24;
+  state.clock.minute = Math.floor(rest % 60);
+}
+
+/**
  * Normalisasi save lama / state dari disk sebelum dipakai:
  * - puyuh mati (`alive:false`) dibuang: save pra-v1.1 masih menyimpannya di
  *   array `quails`. Kalau lolos, puyuh mati tetap makan, bertelur, dan
  *   mengisi kapasitas/kepadatan kandang (bug yang ditemukan di sesi ini).
+ * - `day`/`hour`/`minute` dihitung ulang dari `clock.totalMinutes`; `paused`
+ *   dipaksa `false` (kontrak: pause dikerjakan client dengan berhenti tick).
+ *   Save lama yang clock-nya tidak sinkron tidak boleh membuat HUD menampilkan
+ *   hari/jam yang salah setelah load.
  * - `nextQuailSeq` belum ada di save v1.1 → turunkan dari id puyuh yang ada;
  * - field turunan (kapasitas, kepadatan) dihitung ulang dari level upgrade.
  */
@@ -128,6 +146,14 @@ export function normalizeState(state: GameState): void {
   if (Array.isArray(state.quails) && state.quails.some((q) => q.alive === false)) {
     state.quails = state.quails.filter((q) => q.alive !== false);
   }
+  if (!state.clock || typeof state.clock !== 'object') {
+    state.clock = { day: 1, hour: 0, minute: 0, totalMinutes: 0, paused: false };
+  }
+  if (!Number.isFinite(state.clock.totalMinutes) || state.clock.totalMinutes < 0) {
+    state.clock.totalMinutes = 0;
+  }
+  syncClock(state);
+  state.clock.paused = false;
   let maxSeq = 0;
   for (const q of state.quails) {
     const m = /^q(\d+)/.exec(q.id);
