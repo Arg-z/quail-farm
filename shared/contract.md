@@ -157,13 +157,25 @@ type Event =
   **berhenti** (progress ditahan di 1) sampai telur dipanen — tidak ada telur
   yang hilang diam-diam.
 - Kepadatan: `cageCapacity` = 50 ekor/m² (batas riset). Produksi mulai turun
-  di atas 40 ekor/m² (⚠️ ambang game), −2% per ekor/m², lantai 35% di 50.
-  Kematian di kandang padat dilaporkan dengan alasan `stres`.
+  di atas 40 ekor/m² (⚠️ ambang game), −2% per ekor/m² → **×0,80 (−20%) di 50
+  ekor/m²**; lantai ×0,35 hanya pengaman dan baru tercapai di 72,5 ekor/m²
+  (tidak mungkin dengan `cageCapacity` saat ini). Kematian di kandang padat
+  dilaporkan dengan alasan `stres`.
 - Mortalitas dasar: 0,15%/hari (grower), 0,1%/hari (layer).
-- Ekonomi: telur 10 g/butir, harga 26.000–36.000/kg; pakan 11.000–12.000/kg;
+- Ekonomi: telur 10 g/butir, harga **28.000–36.000/kg** yang di-roll server
+  (base 32.000 ± 4.000; riset 26.000–36.000/kg — ujung bawah riset tidak
+  dipakai supaya margin pakan tidak defisit); pakan 11.000–12.000/kg;
   DOQ 2.500–4.500/ekor; air Rp 400/L ⚠️ (tidak ada di PARAMETER.md).
 
 ## Changelog
+- **Perbaikan 2026-11-27 (tanpa perubahan bentuk, lanjutan)** —
+  `normalizeState` kini menghitung ulang `clock.day/hour/minute` dari
+  `clock.totalMinutes` dan memaksa `clock.paused = false` saat save dimuat
+  (kontrak: `totalMinutes` sumber kebenaran, `paused` selalu false). Save
+  dengan clock basi tidak lagi menampilkan hari/jam salah di `GET` pertama.
+  Angka dokumen dikoreksi agar cocok dengan kode: penalti kepadatan ×0,80 di
+  50 ekor/m² (bukan "lantai 35% di 50") dan rentang harga telur
+  28.000–36.000/kg.
 - **Perbaikan 2026-11-27 (tanpa perubahan bentuk)** — save pra-v1.1 yang masih
   menyimpan puyuh mati dengan `alive:false` di `quails` kini disaring saat
   dimuat (`normalizeState`). Sebelumnya puyuh mati ikut makan, bertelur, dan
