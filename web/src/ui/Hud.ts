@@ -1,17 +1,16 @@
 import type { Action, GameState, Quail } from '../types';
 import { DENSITY_MAX, DENSITY_STRESS, EGG_WEIGHT_G, QUAIL_LAY_AGE_DAYS, UPGRADE_PRICE, WATER_PRICE_PER_L } from '../types';
 import type { ConnStatus } from '../net/api';
+import { money as rp, num } from './format';
 
 export type Speed = 0 | 1 | 2 | 4;
 
-const nf = new Intl.NumberFormat('id-ID');
-const rp = (n: number) => 'Rp' + nf.format(Math.round(n));
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 const WEATHER_ICON: Record<string, string> = { cerah: '☀️', panas: '🔥', hujan: '🌧️' };
 const WEATHER_TXT: Record<string, string> = { cerah: 'Cerah', panas: 'Panas', hujan: 'Hujan' };
 const TREND_TXT: Record<string, string> = { naik: '▲ naik', turun: '▼ turun', stabil: '● stabil' };
-const TIER_TXT = ['DOQ', 'Grower', 'Layer'];
+const TIER_TXT = ['DOQ', 'Remaja', 'Petelur'];
 const ANCHOR_LABEL: Record<string, string> = {
   feeder: 'Tempat pakan — klik untuk isi',
   drinker: 'Tempat minum — klik untuk isi',
@@ -69,7 +68,7 @@ export class Hud {
           <div class="stat"><span class="label">Kepadatan</span><span class="bar"><i data-k="densitybar"></i></span><span class="num" data-k="densitynum">–</span></div>
           <div class="kpi">
             <div>Puyuh <b data-k="alive">–</b></div>
-            <div>Layer <b data-k="layers">–</b></div>
+            <div>Petelur <b data-k="layers">–</b></div>
             <div>Telur hari ini <b data-k="eggsToday">–</b></div>
             <div>Telur di kandang <b data-k="eggsCage">–</b></div>
             <div>Egg tray <b data-k="eggsTray">–</b></div>
@@ -202,6 +201,15 @@ export class Hud {
   }
 
   private state: GameState | null = null;
+  private lastMoney = -1;
+
+  /** Sinkronkan tombol kecepatan dengan state main (dipakai juga keyboard). */
+  syncSpeed(s: Speed) {
+    this.speed = s;
+    this.root.querySelectorAll<HTMLButtonElement>('[data-sp]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.sp) === s);
+    });
+  }
 
   // demo=true → angka di layar berasal dari data contoh lokal, bukan server.
   setStatus(status: ConnStatus, version: string, demo = true) {
@@ -242,6 +250,17 @@ export class Hud {
     chip.textContent = `${WEATHER_ICON[w.kind] ?? '☀️'} ${WEATHER_TXT[w.kind] ?? w.kind} ${Math.round(w.tempC)}°C`;
 
     this.el.money.textContent = rp(st.money);
+    // Uang berdenyut saat berubah (jual telur = hijau, beli = merah).
+    if (this.lastMoney >= 0 && st.money !== this.lastMoney) {
+      const up = st.money > this.lastMoney;
+      const cls = up ? 'val pulse-up' : 'val pulse-down';
+      this.el.money.className = cls;
+      const el = this.el.money;
+      setTimeout(() => {
+        if (el.className === cls) el.className = 'val';
+      }, 520);
+    }
+    this.lastMoney = st.money;
     this.el.market.textContent = `Telur ${rp(st.market.eggPricePerKg)}/kg ${TREND_TXT[st.market.trend]} · Pakan ${rp(st.market.feedPricePerKg)}/kg`;
 
     const alive = st.quails.filter((q) => q.alive);
@@ -259,23 +278,23 @@ export class Hud {
 
     const waterRatio = st.drinkerCapacityMl > 0 ? st.drinkerMl / st.drinkerCapacityMl : 0;
     setBar(this.el.waterbar, waterRatio, 0.35, 0.12);
-    this.el.waternum.textContent = `${(st.drinkerMl / 1000).toFixed(1)} / ${(st.drinkerCapacityMl / 1000).toFixed(1)} L`;
+    this.el.waternum.textContent = `${num(st.drinkerMl / 1000, 1)} / ${num(st.drinkerCapacityMl / 1000, 1)} L`;
 
     setBar(this.el.manurebar, st.manureKg / 3, 0.34, 0.67, true);
-    this.el.manurenum.textContent = `${st.manureKg.toFixed(2)} kg`;
+    this.el.manurenum.textContent = `${num(st.manureKg, 2)} kg`;
 
     const density = st.densityPerM2 ?? 0;
     // warn mulai ambang stres (40 ekor/m²), bad mendekati 50
     setBar(this.el.densitybar, density / DENSITY_MAX, 1 - DENSITY_STRESS / DENSITY_MAX, 0.04, true);
-    this.el.densitynum.textContent = `${Math.round(density)} / ${DENSITY_MAX} per m²`;
+    this.el.densitynum.textContent = `${Math.round(density)} / ${DENSITY_MAX} ekor/m²`;
 
     this.el.alive.textContent = st.cageCapacity ? `${alive.length} / ${st.cageCapacity}` : `${alive.length}`;
     this.el.layers.textContent = `${layers}`;
     this.el.eggsToday.textContent = `${st.stats.eggsToday}`;
     this.el.eggsCage.textContent = `${st.eggsInCage}`;
     this.el.eggsTray.textContent = `${st.eggsInTray} / ${st.eggTrayCapacity}`;
-    this.el.feedStock.textContent = `${(st.feedGram / 1000).toFixed(1)} kg`;
-    this.el.waterStock.textContent = `${(st.waterMl / 1000).toFixed(1)} L`;
+    this.el.feedStock.textContent = `${num(st.feedGram / 1000, 1)} kg`;
+    this.el.waterStock.textContent = `${num(st.waterMl / 1000, 1)} L`;
 
     // tombol dengan nilai
     const perEgg = (st.market.eggPricePerKg * EGG_WEIGHT_G) / 1000;
@@ -308,15 +327,16 @@ export class Hud {
       `${Math.min(eggRoom, st.eggsInCage)} butir → tray`,
       eggRoom < 1 || st.eggsInCage < 1
     );
-    this.setBtn(this.el.btnClean, this.el.btnClean.querySelector('small')!, `${st.manureKg.toFixed(2)} kg`, st.manureKg < 0.05);
+    this.setBtn(this.el.btnClean, this.el.btnClean.querySelector('small')!, `${num(st.manureKg, 2)} kg`, st.manureKg < 0.05);
 
-    // log: 5 terakhir, paling baru di atas
-    const key = st.log.slice(-6).map((l) => `${l.day}:${l.hour}:${l.text}`).join('|');
+    // log: 4 terakhir, paling baru di atas
+    const jam = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}.00`;
+    const key = st.log.slice(-5).map((l) => `${l.day}:${l.hour}:${l.text}`).join('|');
     if (key !== this.lastLogKey) {
       this.lastLogKey = key;
-      const items = st.log.slice(-5).reverse();
+      const items = st.log.slice(-4).reverse();
       this.el.log.innerHTML = items
-        .map((l, i) => `<div class="line ${l.kind}${i === 0 ? ' fresh' : ''}"><b>H${Math.floor(l.hour)}</b> ${escapeHtml(l.text)}</div>`)
+        .map((l, i) => `<div class="line ${l.kind}${i === 0 ? ' fresh' : ''}"><b>${jam(l.hour)}</b> ${escapeHtml(l.text)}</div>`)
         .join('');
     }
     if (this.birdId) this.refreshBird(st);

@@ -156,6 +156,7 @@ async function act(a: Action) {
 function setSpeed(s: Speed) {
   speed = s;
   sfx.click();
+  hud.syncSpeed(s);
   hud.toast(s === 0 ? 'Permainan dijeda' : `Kecepatan ${s}×`);
 }
 
@@ -252,15 +253,25 @@ function reactToAction(a: Action) {
       sfx.coin();
       break;
     case 'buyFeed':
-    case 'buyQuail':
       sfx.coin();
       break;
+    case 'buyQuail': {
+      sfx.coin();
+      const n = Number((a.payload as { count?: number } | undefined)?.count ?? 0);
+      hud.toast(`${n} DOQ baru masuk kandang`, 'good');
+      break;
+    }
     case 'buyWater':
       sfx.water();
       break;
-    case 'upgrade':
+    case 'upgrade': {
       sfx.ok();
+      const t = String((a.payload as { target?: string } | undefined)?.target ?? '');
+      const lvl = (state.upgrades as Record<string, number>)[t];
+      const label: Record<string, string> = { cage: 'Kandang', feeder: 'Tempat pakan', drinker: 'Tempat minum', eggTray: 'Egg tray' };
+      hud.toast(`${label[t] ?? 'Fasilitas'} naik ke Lv ${lvl ?? '?'}`, 'good');
       break;
+    }
     case 'cull':
       sfx.click();
       break;

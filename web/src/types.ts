@@ -1,4 +1,4 @@
-// Salinan tipe dari shared/contract.md (v1.1). JANGAN diubah di sini —
+// Salinan tipe dari shared/contract.md (v1.2). JANGAN diubah di sini —
 // kalau kontrak berubah, Backend update shared/, Frontend menyalin ulang.
 
 export type WeatherKind = 'cerah' | 'panas' | 'hujan';
@@ -56,6 +56,7 @@ export type GameState = {
     trend: Trend;
   };
   upgrades: { cage: number; feeder: number; drinker: number; eggTray: number };
+  nextQuailSeq: number; // v1.2: nomor urut id puyuh (client tidak memakainya)
   stats: {
     eggsToday: number;
     eggsTotal: number;

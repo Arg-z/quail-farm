@@ -4,7 +4,15 @@
 // banner "server offline" selama modul ini aktif. Jangan dipakai diam-diam.
 // ---------------------------------------------------------------------------
 import type { Action, GameEvent, GameState, Quail } from '../types';
-import { EGG_WEIGHT_G, FEED_LAYER_G_PER_DAY, WATER_ML_PER_DAY, WATER_PRICE_PER_L } from '../types';
+import { EGG_WEIGHT_G, FEED_LAYER_G_PER_DAY, UPGRADE_PRICE, WATER_ML_PER_DAY, WATER_PRICE_PER_L } from '../types';
+
+/** Kapasitas per level — tabel di shared/contract.md (L0..L3). */
+const CAP = {
+  feeder: [2_000, 5_000, 12_000, 25_000],
+  drinker: [2_000, 5_000, 12_000, 25_000],
+  eggTray: [30, 90, 180, 360],
+  cage: [36, 72, 108, 144],
+} as const;
 
 function rnd(seed: number) {
   let s = seed >>> 0 || 1;
@@ -52,19 +60,20 @@ export function createDemoState(seed = 7): GameState {
     quails,
     feedGram: 24000,
     feederGram: 900,
-    feederCapacityGram: 1500,
+    feederCapacityGram: CAP.feeder[0],
     waterMl: 30000,
     drinkerMl: 1400,
-    drinkerCapacityMl: 2500,
+    drinkerCapacityMl: CAP.drinker[0],
     manureKg: 0.9,
     eggsInCage: 6,
     eggsInTray: 18,
-    eggTrayCapacity: 60,
-    cageCapacity: 36,
+    eggTrayCapacity: CAP.eggTray[0],
+    cageCapacity: CAP.cage[0],
     densityPerM2: Math.round((quails.length / 0.72) * 10) / 10,
     weather: { kind: 'cerah', tempC: 27, humidity: 68 },
     market: { eggPricePerKg: 31000, feedPricePerKg: 11500, doqPrice: 3500, trend: 'naik' },
-    upgrades: { cage: 1, feeder: 1, drinker: 1, eggTray: 1 },
+    upgrades: { cage: 0, feeder: 0, drinker: 0, eggTray: 0 },
+    nextQuailSeq: quails.length + 1,
     stats: { eggsToday: 11, eggsTotal: 284, deaths: 2, feedUsedTodayGram: 420, revenueToday: 62000 },
     log: [
       { day: 12, hour: 6, text: 'Pagi cerah. Puyuh aktif dan sudah mulai bertelur.', kind: 'info' },
@@ -191,7 +200,8 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
     case 'buyQuail': {
       const count = Number(p.count ?? 0);
       const cost = Math.round(count * st.market.doqPrice);
-      if (cost <= st.money) {
+      const room = Math.max(0, st.cageCapacity - st.quails.filter((q) => q.alive).length);
+      if (cost <= st.money && count <= room) {
         st.money -= cost;
         for (let i = 0; i < count; i++) {
           st.quails.push({
@@ -205,19 +215,26 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
             tier: 0,
           });
         }
+        st.nextQuailSeq += count;
       }
       break;
     }
     case 'upgrade': {
       const target = String(p.target ?? '') as keyof GameState['upgrades'];
       if (target in st.upgrades) {
-        const cost = 250000 * (st.upgrades[target] + 1);
+        const lvl = st.upgrades[target];
+        if (lvl >= 3) break;
+        const cost = UPGRADE_PRICE[target][lvl];
         if (st.money >= cost) {
           st.money -= cost;
-          st.upgrades[target] += 1;
-          if (target === 'eggTray') st.eggTrayCapacity += 30;
-          if (target === 'feeder') st.feederCapacityGram += 500;
-          if (target === 'drinker') st.drinkerCapacityMl += 800;
+          st.upgrades[target] = lvl + 1;
+          if (target === 'eggTray') st.eggTrayCapacity = CAP.eggTray[lvl + 1];
+          if (target === 'feeder') st.feederCapacityGram = CAP.feeder[lvl + 1];
+          if (target === 'drinker') st.drinkerCapacityMl = CAP.drinker[lvl + 1];
+          if (target === 'cage') {
+            st.cageCapacity = CAP.cage[lvl + 1];
+            st.densityPerM2 = Math.round((st.quails.length / (0.72 * (lvl + 2))) * 10) / 10;
+          }
         }
       }
       break;

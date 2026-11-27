@@ -34,8 +34,10 @@ export class Cage {
   private doorTarget = 0;
   // Nampan kotoran selalu agak tertarik keluar: kalau tersembunyi di bawah
   // meja, sinar klik tertahan egg tray/pintu dan pemain tidak bisa bersihkan.
-  private trayOut = 0.4;
-  private trayTarget = 0.4;
+  // 0,55 m cukup supaya bibir depan nampan lewat dari tepi papan meja (0,75 m)
+  // dan terlihat dari kamera atas — dengan 0,4 bibirnya masih terpotong papan.
+  private trayOut = 0.55;
+  private trayTarget = 0.55;
 
   constructor() {
     this.buildTable();
@@ -270,12 +272,14 @@ export class Cage {
     this.setManure(0.6);
     g.userData.anchor = 'manureTray';
 
-    // hitbox ikut group supaya tetap kena saat nampan ditarik keluar
+    // hitbox hanya di bibir depan nampan yang benar-benar terlihat. Kotak
+    // besar selebar kandang akan bertabrakan dengan egg tray di layar, jadi
+    // klik ke nampan malah memanen telur.
     const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(this.width - 0.2, 0.22, this.depth - 0.2),
+      new THREE.BoxGeometry(this.width - 0.3, 0.3, 0.24),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
-    hit.position.set(0, 0.04, 0);
+    hit.position.set(0, 0.02, 0.36);
     hit.userData.action = 'manureTray';
     this.hitboxes.set('manureTray', hit);
     g.add(hit);
@@ -328,10 +332,16 @@ export class Cage {
     g.lineWidth = 6;
     g.strokeRect(3, 3, 250, 66);
     g.fillStyle = '#4a3a26';
-    g.font = 'bold 34px system-ui, sans-serif';
+    const signText = 'KANDANG PUYUH';
+    // 34 px terlalu lebar untuk kanvas 256 px → teks terpotong "KANDANG PUY".
+    let signSize = 34;
+    for (; signSize > 16; signSize -= 2) {
+      g.font = `bold ${signSize}px system-ui, sans-serif`;
+      if (g.measureText(signText).width <= 232) break;
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('KANDANG PUYUH', 128, 38);
+    g.fillText(signText, 128, 38);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.175), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
@@ -374,7 +384,7 @@ export class Cage {
 
   openDoor(open: boolean) {
     this.doorTarget = open ? -1.15 : 0;
-    this.trayTarget = open ? 0.66 : 0.4;
+    this.trayTarget = open ? 0.78 : 0.55;
   }
 
   update(dt: number) {

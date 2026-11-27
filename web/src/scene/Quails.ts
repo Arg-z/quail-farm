@@ -203,7 +203,40 @@ export class Quails {
       b.pos.x = THREE.MathUtils.clamp(b.pos.x, -this.bounds.x, this.bounds.x);
       b.pos.z = THREE.MathUtils.clamp(b.pos.z, -this.bounds.z, this.bounds.z);
     }
+    this.separate();
     this.writeMatrices(dt);
+  }
+
+  /**
+   * Dorong puyuh yang saling menimpa supaya kawanan tidak menumpuk jadi satu
+   * gumpalan. O(n²) tapi n ≤ 260 dan hanya operasi skalar — < 0,2 ms.
+   */
+  private separate() {
+    const n = this.birds.length;
+    const base = 0.125;
+    for (let i = 0; i < n; i++) {
+      const a = this.birds[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = this.birds[j];
+        let dx = b.pos.x - a.pos.x;
+        let dz = b.pos.z - a.pos.z;
+        const d2 = dx * dx + dz * dz;
+        const min = base * (a.size + b.size) * 0.5;
+        if (d2 < 1e-8 || d2 >= min * min) continue;
+        const d = Math.sqrt(d2);
+        const push = (min - d) * 0.5;
+        dx /= d;
+        dz /= d;
+        a.pos.x -= dx * push;
+        a.pos.z -= dz * push;
+        b.pos.x += dx * push;
+        b.pos.z += dz * push;
+      }
+    }
+    for (const b of this.birds) {
+      b.pos.x = THREE.MathUtils.clamp(b.pos.x, -this.bounds.x, this.bounds.x);
+      b.pos.z = THREE.MathUtils.clamp(b.pos.z, -this.bounds.z, this.bounds.z);
+    }
   }
 
   private pickMode(b: Bird, night: boolean) {
@@ -255,9 +288,11 @@ export class Quails {
       this.m.compose(this.v.set(b.pos.x, y + 0.062 * s, b.pos.z), this.q, this.s);
       this.body.setMatrixAt(b.index, this.m);
 
-      // kepala: turun saat peck / tidur
-      let headY = 0.128 * s;
-      let headZ = 0.072 * s;
+      // kepala: turun saat peck / tidur. Kepala harus keluar dari badan
+      // (setengah panjang badan 0,105 s) supaya puyuh tidak terlihat seperti
+      // gumpalan cokelat tanpa leher.
+      let headY = 0.125 * s;
+      let headZ = 0.108 * s;
       if (b.mode === 'peck') {
         const p = (Math.sin(b.peckPhase) + 1) / 2;
         headY -= 0.06 * s * p;
@@ -281,11 +316,11 @@ export class Quails {
       this.m.compose(this.v.set(hx + sin * 0.05 * s, y + headY - 0.004 * s, hz + cos * 0.05 * s), this.qTmp, this.s);
       this.beak.setMatrixAt(b.index, this.m);
 
-      // ekor kecil di belakang, naik sedikit
+      // ekor kecil di belakang, naik sedikit (di luar badan: 0,105 s)
       this.e.set(-0.5, b.yaw, 0);
       this.qTmp.setFromEuler(this.e);
       this.s.set(0.8 * s, 0.8 * s, 0.8 * s);
-      this.m.compose(this.v.set(b.pos.x - sin * 0.085 * s, y + 0.085 * s, b.pos.z - cos * 0.085 * s), this.qTmp, this.s);
+      this.m.compose(this.v.set(b.pos.x - sin * 0.1 * s, y + 0.085 * s, b.pos.z - cos * 0.1 * s), this.qTmp, this.s);
       this.tail.setMatrixAt(b.index, this.m);
     }
     this.body.instanceMatrix.needsUpdate = true;

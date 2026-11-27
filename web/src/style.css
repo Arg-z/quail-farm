@@ -153,6 +153,25 @@ body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #3d6b3a;
+  display: inline-block;
+  transform-origin: right center;
+}
+
+/* Uang "berdenyut" saat berubah: hijau = masuk, merah = keluar. */
+.money .val.pulse-up {
+  animation: moneypop 0.5s ease;
+  color: #2f7a35;
+}
+
+.money .val.pulse-down {
+  animation: moneypop 0.5s ease;
+  color: #b0483c;
+}
+
+@keyframes moneypop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
 }
 
 .money .sub {
@@ -359,7 +378,9 @@ body {
 
 .log {
   width: 300px;
-  max-height: 132px;
+  /* 4 baris × 2 baris-teks (34 px) + padding: tanpa ini baris terakhir
+     terpotong karena overflow hidden. */
+  max-height: 176px;
   overflow: hidden;
   padding: 10px 13px;
   font-size: 12px;
@@ -369,9 +390,14 @@ body {
 .log .line {
   color: var(--ink-soft);
   margin-bottom: 3px;
-  white-space: nowrap;
+  /* Pesan penting ("kotoran menumpuk — amonia") tidak boleh dipotong satu
+     baris; bungkus maksimal 2 baris supaya panel tetap pendek. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .log .line b {
@@ -612,6 +638,14 @@ body {
    pakan) terpotong di luar layar dan tidak bisa diklik. Padatkan, dan kalau
    masih tidak muat biarkan panel bisa di-scroll. */
 @media (max-height: 640px) {
+  .log {
+    /* layar pendek: satu baris per entri, 4 entri = ~100 px */
+    max-height: 104px;
+    padding: 7px 10px;
+  }
+  .log .line {
+    -webkit-line-clamp: 1;
+  }
   .hud-top {
     top: 8px;
     left: 8px;
