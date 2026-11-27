@@ -145,27 +145,37 @@ export function demoTick(st: GameState, realSeconds: number, speed: number): Gam
 export function demoAct(st: GameState, a: Action): GameEvent[] {
   const events: GameEvent[] = [];
   const p = (a.payload ?? {}) as Record<string, number | string | string[]>;
+  const fail = (msg: string): never => {
+    throw new Error(msg);
+  };
+  const density = () => Math.round((st.quails.filter((q) => q.alive).length / (0.72 * (st.upgrades.cage + 2))) * 10) / 10;
   switch (a.type) {
     case 'feed': {
-      const grams = Math.max(0, Math.min(Number(p.grams ?? 0), st.feedGram));
       const room = Math.max(0, st.feederCapacityGram - st.feederGram);
-      const add = Math.min(grams, room);
+      if (room <= 0.5) fail('tempat pakan sudah penuh');
+      if (st.feedGram <= 0.5) fail('stok pakan di gudang habis');
+      const add = Math.min(Math.max(0, Number(p.grams ?? 0)), room, st.feedGram);
       st.feedGram -= add;
       st.feederGram += add;
       break;
     }
     case 'water': {
       const room = Math.max(0, st.drinkerCapacityMl - st.drinkerMl);
+      if (room <= 0.5) fail('tempat minum sudah penuh');
+      if (st.waterMl <= 0.5) fail('stok air di gudang habis');
       const add = Math.min(Number(p.ml ?? room), room, st.waterMl);
       st.waterMl -= add;
       st.drinkerMl += add;
       break;
     }
     case 'clean':
+      if (st.manureKg <= 0.001) fail('nampan kotoran sudah bersih');
       st.manureKg = 0;
       break;
     case 'collectEggs': {
+      if (st.eggsInCage <= 0) fail('tidak ada telur di kandang');
       const room = st.eggTrayCapacity - st.eggsInTray;
+      if (room <= 0) fail('egg tray penuh, jual dulu telurnya');
       const moved = Math.min(room, st.eggsInCage);
       st.eggsInCage -= moved;
       st.eggsInTray += moved;
@@ -173,6 +183,7 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
     }
     case 'sellEggs': {
       const count = Math.min(Number(p.count ?? st.eggsInTray), st.eggsInTray);
+      if (count <= 0) fail('tidak ada telur di egg tray');
       const money = Math.round((count * EGG_WEIGHT_G * st.market.eggPricePerKg) / 1000);
       st.eggsInTray -= count;
       st.money += money;
@@ -182,66 +193,63 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
     case 'buyFeed': {
       const kg = Number(p.kg ?? 0);
       const cost = Math.round(kg * st.market.feedPricePerKg);
-      if (cost <= st.money) {
-        st.money -= cost;
-        st.feedGram += kg * 1000;
-      }
+      if (cost > st.money) fail(`uang tidak cukup untuk pakan (butuh Rp ${cost})`);
+      st.money -= cost;
+      st.feedGram += kg * 1000;
       break;
     }
     case 'buyWater': {
       const liters = Number(p.liters ?? 0);
       const cost = Math.round(liters * WATER_PRICE_PER_L);
-      if (cost <= st.money) {
-        st.money -= cost;
-        st.waterMl += liters * 1000;
-      }
+      if (cost > st.money) fail(`uang tidak cukup untuk air (butuh Rp ${cost})`);
+      st.money -= cost;
+      st.waterMl += liters * 1000;
       break;
     }
     case 'buyQuail': {
       const count = Number(p.count ?? 0);
       const cost = Math.round(count * st.market.doqPrice);
       const room = Math.max(0, st.cageCapacity - st.quails.filter((q) => q.alive).length);
-      if (cost <= st.money && count <= room) {
-        st.money -= cost;
-        for (let i = 0; i < count; i++) {
-          st.quails.push({
-            id: `n${Date.now()}${i}`,
-            ageDays: 14,
-            alive: true,
-            hunger: 0.8,
-            thirst: 0.8,
-            health: 1,
-            eggProgress: 0,
-            tier: 0,
-          });
-        }
-        st.nextQuailSeq += count;
+      if (count > room) fail(`kandang cuma muat ${room} ekor lagi`);
+      if (cost > st.money) fail(`uang tidak cukup untuk ${count} DOQ (butuh Rp ${cost})`);
+      st.money -= cost;
+      for (let i = 0; i < count; i++) {
+        st.quails.push({
+          id: `n${Date.now()}${i}`,
+          ageDays: 14,
+          alive: true,
+          hunger: 0.8,
+          thirst: 0.8,
+          health: 1,
+          eggProgress: 0,
+          tier: 0,
+        });
       }
+      st.nextQuailSeq += count;
+      st.densityPerM2 = density();
       break;
     }
     case 'upgrade': {
       const target = String(p.target ?? '') as keyof GameState['upgrades'];
       if (target in st.upgrades) {
         const lvl = st.upgrades[target];
-        if (lvl >= 3) break;
+        if (lvl >= 3) fail(`upgrade ${target} sudah level maksimum`);
         const cost = UPGRADE_PRICE[target][lvl];
-        if (st.money >= cost) {
-          st.money -= cost;
-          st.upgrades[target] = lvl + 1;
-          if (target === 'eggTray') st.eggTrayCapacity = CAP.eggTray[lvl + 1];
-          if (target === 'feeder') st.feederCapacityGram = CAP.feeder[lvl + 1];
-          if (target === 'drinker') st.drinkerCapacityMl = CAP.drinker[lvl + 1];
-          if (target === 'cage') {
-            st.cageCapacity = CAP.cage[lvl + 1];
-            st.densityPerM2 = Math.round((st.quails.length / (0.72 * (lvl + 2))) * 10) / 10;
-          }
-        }
+        if (st.money < cost) fail(`uang tidak cukup untuk upgrade (butuh Rp ${cost})`);
+        st.money -= cost;
+        st.upgrades[target] = lvl + 1;
+        if (target === 'eggTray') st.eggTrayCapacity = CAP.eggTray[lvl + 1];
+        if (target === 'feeder') st.feederCapacityGram = CAP.feeder[lvl + 1];
+        if (target === 'drinker') st.drinkerCapacityMl = CAP.drinker[lvl + 1];
+        if (target === 'cage') st.cageCapacity = CAP.cage[lvl + 1];
+        st.densityPerM2 = density();
       }
       break;
     }
     case 'cull': {
       const ids = (p.quailIds as string[]) ?? [];
       for (const q of st.quails) if (ids.includes(q.id)) q.alive = false;
+      st.densityPerM2 = density();
       break;
     }
   }
