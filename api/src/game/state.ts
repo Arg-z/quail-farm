@@ -118,10 +118,16 @@ export function refreshDerived(state: GameState): void {
 
 /**
  * Normalisasi save lama / state dari disk sebelum dipakai:
+ * - puyuh mati (`alive:false`) dibuang: save pra-v1.1 masih menyimpannya di
+ *   array `quails`. Kalau lolos, puyuh mati tetap makan, bertelur, dan
+ *   mengisi kapasitas/kepadatan kandang (bug yang ditemukan di sesi ini).
  * - `nextQuailSeq` belum ada di save v1.1 → turunkan dari id puyuh yang ada;
  * - field turunan (kapasitas, kepadatan) dihitung ulang dari level upgrade.
  */
 export function normalizeState(state: GameState): void {
+  if (Array.isArray(state.quails) && state.quails.some((q) => q.alive === false)) {
+    state.quails = state.quails.filter((q) => q.alive !== false);
+  }
   let maxSeq = 0;
   for (const q of state.quails) {
     const m = /^q(\d+)/.exec(q.id);

@@ -297,6 +297,33 @@ test('save v1.1 tanpa nextQuailSeq tetap bisa dimuat store', () => {
   assert.equal(loaded.cageCapacity, 36);
 });
 
+test('save pra-v1.1 dengan puyuh mati (alive:false) tidak dihidupkan lagi', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'quail-legacy-dead-'));
+  const legacy = newGame(51);
+  // Format lama: puyuh mati tetap ada di array dengan alive:false.
+  legacy.quails = legacy.quails.map((q, i) => ({ ...q, ageDays: 60, tier: 2, alive: i >= 6 }));
+  writeFileSync(path.join(dir, `${legacy.id}.json`), JSON.stringify(withoutSeq(legacy)));
+
+  const loaded = new GameStore(dir).get(legacy.id);
+  assert.equal(loaded.quails.length, 14, 'puyuh mati harus dibuang saat dimuat');
+  assert.ok(loaded.quails.every((q) => q.alive === true), 'array hanya berisi puyuh hidup');
+  assert.equal(loaded.densityPerM2, 19.4, 'kepadatan dari puyuh hidup (14 / 0,72 m²)');
+
+  // 3 hari pakan/air penuh: hanya 14 ekor yang makan & bertelur. Kalau 6
+  // "hantu" ikut hidup, produksi 20 ekor menembus cap 50 dan > 42.
+  loaded.feederGram = loaded.feederCapacityGram;
+  loaded.drinkerMl = loaded.drinkerCapacityMl;
+  for (let i = 0; i < 9; i++) {
+    tick(loaded, 10);
+    loaded.feederGram = loaded.feederCapacityGram;
+    loaded.drinkerMl = loaded.drinkerCapacityMl;
+    loaded.manureKg = 0;
+  }
+  assert.equal(loaded.quails.length, 14, 'tidak ada puyuh mati yang hidup lagi');
+  assert.ok(loaded.stats.eggsTotal > 0, 'puyuh hidup tetap bertelur');
+  assert.ok(loaded.stats.eggsTotal <= 42, `produksi harus dari 14 ekor, dapat ${loaded.stats.eggsTotal} telur`);
+});
+
 // --- ekonomi -------------------------------------------------------------
 
 test('ekonomi 30 hari pemain rajin: tidak negatif, telur terjual, kandang hidup', () => {
