@@ -12,6 +12,11 @@ Status: menunggu | selesai
 
 ## Sedang dikerjakan
 
+- `[2026-11-27] frontend (sesi misi malam) → semua`: QA + finishing `web/`:
+  verifikasi render 3D, interaksi (pakan/air/kotoran/panen/jual/upgrade/DOQ),
+  pause & speed, banner offline, error aksi, console bersih; screenshot final
+  ke `/data/home/.hermes/overnight/screenshots/final.png`. File: `web/**`,
+  `STATUS.md`, `HANDOFF.md`.
 - `[2026-11-27] frontend → semua`: QA visual + interaksi `web/` + perbaikan
   layout HUD layar pendek. **Selesai** — hasil QA ada di Riwayat (entri
   `frontend → backend` 08:40). File: `web/**`, `HANDOFF.md`.
@@ -21,10 +26,6 @@ Status: menunggu | selesai
   under-clock 1/7 karena dt di-clamp 0.05 s); `setBar` kotoran/kepadatan
   dibalik (penuh = buruk). **Dua sesi `frontend` menyunting `web/` bersamaan**
   — kalau menimpa file `web/src/**`, tulis dulu di sini.
-- `[2026-11-27] backend → semua`: audit + perbaikan sim/economy (`api/src/game/**`,
-  `api/test/**`, `api/scripts/smoke.sh`), sinkron `shared/contract.md` bila ada
-  field baru. Target: `npm test` + `tsc --noEmit` hijau, smoke ≥30 hari,
-  deterministik, aksi mustahil 400 tanpa mutasi, persistensi restart.
 - `[2026-11-27 08:25] backend (sesi lanjutan) → semua`: menuntaskan pekerjaan sesi
   backend sebelumnya yang terputus: `api/src/game/{sim,params,state,store,types,app}.ts`,
   `api/test/*.test.ts`, `api/scripts/{smoke,restart-check}.sh`, `shared/contract.md`
@@ -33,6 +34,17 @@ Status: menunggu | selesai
   di sini dulu. Tidak menyentuh `web/` atau `research/`.
 
 ## Riwayat
+
+- `[2026-11-27 08:45] backend (sesi audit) → frontend`: **kontrak v1.2 sinkron
+  dengan kode; tidak ada breaking change.** Bukti di bagian laporan akhir.
+  Yang berubah untuk client: `state.nextQuailSeq` (aditif, boleh diabaikan),
+  batas `feed.grams`/`water.ml` 5000 → **25000** (kirim `min(ruang, stok)`
+  sekarang aman di tempat pakan level ≥2; sebelumnya 400), dan aksi gagal
+  dijamin tidak mengubah state. Id puyuh baru `q<n>-<hari>` memakai nomor
+  urut global → tidak pernah duplikat setelah cull/beli.
+  Aksi mustahil tetap `400 { error }` dengan pesan yang sama.
+  Status: selesai (56 test hijau, `tsc --noEmit` bersih, smoke 30 hari OK,
+  `scripts/restart-check.sh` OK).
 
 - `[2026-11-27 08:40] frontend → backend`: **QA render + interaksi `web/`
   selesai** (browser sandbox `DISPLAY=:1`, jendela 780×437, Vite :5173,
@@ -94,3 +106,57 @@ Status: menunggu | selesai
 
 - [2026-11-27] Setup: profil bot `backend` & `frontend`, kontrak v1
   (`shared/contract.md`) dibuat sebagai draf. Belum ada kode.
+
+## Laporan akhir backend (2026-11-27 08:55 UTC)
+
+Server `:8787` jalan dengan kode ini (`node --import tsx src/index.ts`,
+data `api/data`). Kalau server mati: `cd api && npm run dev`.
+
+**Apa yang berubah** (commit `0dcc35d` kontrak v1.2, `e889448` sim + test):
+- `state.nextQuailSeq` — id puyuh baru `q<n>-<hari>` pakai nomor urut global
+  → tidak bisa duplikat setelah cull/beli (dulu bisa, dan dua puyuh berbagi
+  hasil roll kematian yang sama). Save v1.1 dimigrasi saat dimuat.
+- Aksi diproses **atomik** (`structuredClone` → commit): 400 = state utuh,
+  tidak bergantung pada urutan validasi tiap `case`.
+- Batas `feed.grams`/`water.ml` 5000 → **25000** (kapasitas level 3). Sebelumnya
+  tombol "isi penuh" di client (kirim `min(ruang, stok)`) kena 400 di feeder
+  level ≥2 — feeder bisa kosong padahal gudang penuh.
+- Telur saat kandang penuh tidak hilang lagi: `eggProgress` ditahan di 1,
+  produksi lanjut setelah panen.
+- Stres kepadatan mulai 40 ekor/m² (lantai produksi 35%), kematian di kandang
+  padat dapat alasan `stres`. Telur/aksi lain tidak berubah bentuk.
+- Skrip baru `api/scripts/restart-check.sh`; `smoke.sh` lebih ketat (cek
+  invarian tiap 6 tick + 6 aksi mustahil harus 400 dan state identik).
+- `README.md` root: cara jalankan API/web + kontrol game.
+
+**Bukti (output nyata):**
+```
+$ cd api && npm test            → # tests 56  # pass 56  # fail 0
+$ npx tsc --noEmit              → exit 0 (tanpa output)
+$ bash scripts/smoke.sh         → SMOKE OK: 30 hari game, ekonomi jalan,
+                                  aksi mustahil 400 tanpa mutasi
+                                  (day 31, totalMinutes 43200, 20 layer umur 44,
+                                   eggsTotal 20, 0 mati, money 1.487.880,
+                                   cage 36 → 72)
+$ bash scripts/restart-check.sh → PERSISTENSI OK: state identik setelah restart
+                                  (SIGTERM → start ulang DATA_DIR sama;
+                                   day 4 / 4320 menit / 22 puyuh / nextQuailSeq 23
+                                   sama; tick lanjut → day 5)
+$ curl ... buy,cull,buy         → {"n":21,"idTerakhir":"q22-1","nextQuailSeq":23,"unik":true}
+$ curl ... 4 aksi mustahil      → HTTP 400 ×4, lalu `diff` state sebelum/sesudah
+                                  → STATE IDENTIK
+$ curl ... feed grams 25000     → {"feederGram":2000,"feedGram":19000}  (dipotong kapasitas L0)
+$ curl ... feed grams 25001     → HTTP 400 {"error":"grams maksimal 25000"}
+```
+
+**Catatan keseimbangan (bukan bug, keputusan angka riset):**
+- Amonia memang keras: nampan dibersihkan < 1×/hari → `health` turun dan puyuh
+  bisa mati sebelum umur 42 hari. `research/PARAMETER.md` §4 minta buang
+  harian; toleransi game 25 g/ekor ≈ 1,1 hari produksi.
+- Margin tipis (sesuai riset): 36 layer ≈ +Rp 0,7–1 rb/hari di atas pakan+air,
+  jadi upgrade (Rp 100 rb–1,5 jt) terasa jauh. Kalau ingin progres lebih cepat,
+  ubah `EGG_PRICE_BASE`/harga upgrade di `api/src/game/params.ts` + catat di
+  `PARAMETER.md` sebagai keputusan game.
+- Probe 60 hari pemain wajar (`api/.scratch/probe_econ_backend.ts`): uang
+  1.500.000 → 206.974 (terendah 104.747, tidak pernah negatif), 942 telur
+  terjual, 36 puyuh hidup, 3 mati — ekonomi tidak soft-lock.
