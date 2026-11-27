@@ -30,7 +30,11 @@ export function createApp(store: GameStore) {
 
   app.post('/api/games', (req: Request, res: Response, next: NextFunction) => {
     try {
-      const seed = req.body?.seed;
+      const body = req.body;
+      if (body !== undefined && (typeof body !== 'object' || body === null || Array.isArray(body))) {
+        throw new ApiError(400, 'body harus object JSON, mis. {"seed":42}');
+      }
+      const seed = body?.seed;
       if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff)) {
         throw new ApiError(400, 'seed harus bilangan bulat 0..2147483647');
       }
@@ -102,7 +106,9 @@ export function createApp(store: GameStore) {
         ? err.message
         : (err as { type?: string })?.type === 'entity.parse.failed'
           ? 'body bukan JSON valid'
-          : 'internal server error';
+          : (err as { type?: string })?.type === 'entity.too.large'
+            ? 'body terlalu besar'
+            : 'internal server error';
     if (status >= 500) console.error('[api]', err);
     res.status(status).json({ error: message });
   });

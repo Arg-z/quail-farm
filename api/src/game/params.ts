@@ -49,6 +49,16 @@ export const HEAT_THRESHOLD_C = 30;
 // --- kandang -------------------------------------------------------------
 /** Kepadatan layer ±50 ekor/m². */
 export const DENSITY_MAX_PER_M2 = 50;
+/**
+ * ⚠️ Kepadatan mulai menekan produksi. 50 ekor/m² adalah batas maksimum
+ * (kandang baterai 30–40 ekor/tingkat); produksi turun sebelum batas itu,
+ * jadi stres dimulai di 40 ekor/m² dan penalti linear sampai batas.
+ */
+export const DENSITY_SOFT_PER_M2 = 40;
+/** ⚠️ Penalti produksi per ekor/m² di atas ambang stres (0,02 → −20% di 50). */
+export const DENSITY_PENALTY_PER_M2 = 0.02;
+/** ⚠️ Lantai produksi saat kandang sangat padat (tidak pernah 0). */
+export const DENSITY_MIN_MULT = 0.35;
 /** Kandang baterai 120×60 cm = 0,72 m² per tingkat. */
 export const CAGE_AREA_M2_PER_LEVEL = 0.72;
 export const MAX_UPGRADE_LEVEL = 3;
@@ -98,3 +108,10 @@ export const HEALTH_DEATH_THRESHOLD = 0.35;
 export const MAX_FEED_KG_PER_ACTION = 500;
 export const MAX_BUY_QUAIL = 200;
 export const MAX_WATER_L_PER_ACTION = 500;
+/**
+ * Batas satu aksi `feed`/`water` = kapasitas tempat pakan/minum terbesar
+ * (level 3), supaya "isi sampai penuh" selalu bisa dikirim dalam satu aksi.
+ */
+export const MAX_FEED_GRAMS_PER_ACTION = FEEDER_CAPACITY_G[FEEDER_CAPACITY_G.length - 1]!;
+export const MAX_WATER_ML_PER_ACTION = DRINKER_CAPACITY_ML[DRINKER_CAPACITY_ML.length - 1]!;
+

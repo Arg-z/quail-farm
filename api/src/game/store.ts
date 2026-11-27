@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { GameState } from './types.js';
-import { newGame } from './state.js';
+import { newGame, normalizeState } from './state.js';
 import { ApiError } from './errors.js';
 
 const ID_RE = /^[a-f0-9]{12}$/;
@@ -33,6 +33,7 @@ export class GameStore {
     const file = this.file(id);
     if (!existsSync(file)) throw new ApiError(404, 'game tidak ditemukan');
     const state = JSON.parse(readFileSync(file, 'utf8')) as GameState;
+    normalizeState(state);
     this.cache.set(id, state);
     return state;
   }

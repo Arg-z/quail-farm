@@ -20,10 +20,10 @@ function trimLog(state: GameState): void {
   if (state.log.length > 100) state.log.splice(0, state.log.length - 100);
 }
 
-function deathReason(q: Quail): 'sakit' | 'kelaparan' | 'haus' | 'stres' {
+function deathReason(q: Quail, stressed: boolean): 'sakit' | 'kelaparan' | 'haus' | 'stres' {
   if (q.hunger <= q.thirst && q.hunger < 0.4) return 'kelaparan';
   if (q.thirst < 0.4) return 'haus';
-  return 'sakit';
+  return stressed ? 'stres' : 'sakit';
 }
 
 /**
@@ -81,14 +81,20 @@ function simulateStep(state: GameState, minutes: number, events: Event[]): void 
   state.drinkerMl = r3(Math.max(0, state.drinkerMl - wantWaterMl * waterShare));
   state.stats.feedUsedTodayGram += feedEaten;
 
-  // 2. kotoran menumpuk (dibuang lewat aksi `clean`)
-  const manureG = P.MANURE_G_PER_BIRD_DAY * birds.length * (minutes / P.DAY_MINUTES) * (0.4 + 0.6 * feedShare);
+  // 2. kotoran menumpuk (dibuang lewat aksi `clean`).
+  //    Sebanding pakan yang benar-benar dimakan: puyuh kelaparan tidak
+  //    mengeluarkan kotoran sebanyak puyuh yang makan penuh. ⚠️
+  const manureG = P.MANURE_G_PER_BIRD_DAY * birds.length * (minutes / P.DAY_MINUTES) * feedShare;
   state.manureKg = r3(state.manureKg + manureG / 1000);
 
   const ammoniaRatio = state.manureKg / Math.max(1e-9, birds.length * P.MANURE_TOLERANCE_KG_PER_BIRD);
   const area = P.CAGE_AREA_M2_PER_LEVEL * (state.upgrades.cage + 1);
   const density = birds.length / area;
-  const densityMult = density <= P.DENSITY_MAX_PER_M2 ? 1 : Math.max(0.35, 1 - (density - P.DENSITY_MAX_PER_M2) * 0.02);
+  // Stres kepadatan: produksi turun mulai 40 ekor/m² (batas keras kandang 50).
+  const densityMult = Math.max(
+    P.DENSITY_MIN_MULT,
+    1 - Math.max(0, density - P.DENSITY_SOFT_PER_M2) * P.DENSITY_PENALTY_PER_M2,
+  );
   const heatEggMult = temp > 32 ? 0.92 : 1;
 
   // 3. per ekor: kenyang, haus, kesehatan, telur
@@ -107,16 +113,19 @@ function simulateStep(state: GameState, minutes: number, events: Event[]): void 
       const quality = clamp01(Math.min(q.hunger, q.thirst) * q.health) * densityMult * heatEggMult;
       q.eggProgress += (minutes / P.EGG_CYCLE_MINUTES) * quality;
       while (q.eggProgress >= 1) {
-        q.eggProgress -= 1;
-        if (state.eggsInCage < P.CAGE_EGG_CAP) {
-          if (state.eggsInCage === P.CAGE_EGG_CAP - 1) {
-            pushLog(state, 'Telur di kandang menumpuk — segera panen ke egg tray.', 'warning');
-          }
-          state.eggsInCage += 1;
-          state.stats.eggsToday += 1;
-          state.stats.eggsTotal += 1;
-          events.push({ kind: 'egg', quailId: q.id, count: 1 });
+        // Kandang penuh: telur tidak hilang, produksi berhenti sampai dipanen.
+        if (state.eggsInCage >= P.CAGE_EGG_CAP) {
+          q.eggProgress = 1;
+          break;
         }
+        q.eggProgress -= 1;
+        if (state.eggsInCage === P.CAGE_EGG_CAP - 1) {
+          pushLog(state, 'Telur di kandang menumpuk — segera panen ke egg tray.', 'warning');
+        }
+        state.eggsInCage += 1;
+        state.stats.eggsToday += 1;
+        state.stats.eggsTotal += 1;
+        events.push({ kind: 'egg', quailId: q.id, count: 1 });
       }
     }
   }
@@ -140,6 +149,8 @@ function startNewDay(state: GameState, events: Event[]): void {
   );
 
   const dead: Quail[] = [];
+  const area = P.CAGE_AREA_M2_PER_LEVEL * (state.upgrades.cage + 1);
+  const stressed = state.quails.length / area > P.DENSITY_SOFT_PER_M2;
   for (const q of state.quails) {
     q.ageDays += 1;
     const before = q.tier;
@@ -160,7 +171,7 @@ function startNewDay(state: GameState, events: Event[]): void {
     state.quails = state.quails.filter((q) => !deadIds.has(q.id));
     for (const q of dead) {
       state.stats.deaths += 1;
-      events.push({ kind: 'death', quailId: q.id, reason: deathReason(q) });
+      events.push({ kind: 'death', quailId: q.id, reason: deathReason(q, stressed) });
     }
     pushLog(state, `${dead.length} puyuh mati (total ${state.stats.deaths}).`, 'bad');
   }
@@ -185,12 +196,22 @@ function needMoney(state: GameState, cost: number, what: string): void {
 }
 
 export function applyAction(state: GameState, action: Action): Event[] {
+  // Terapkan pada salinan dulu: kalau aksi mustahil (ApiError), state asli
+  // tidak tersentuh sama sekali — kontrak "400 tanpa mutasi" dijamin di sini,
+  // bukan bergantung pada urutan validasi di tiap case.
+  const draft = structuredClone(state);
+  const events = applyActionInPlace(draft, action);
+  Object.assign(state, draft);
+  return events;
+}
+
+function applyActionInPlace(state: GameState, action: Action): Event[] {
   const events: Event[] = [];
   const p = (action.payload ?? {}) as Record<string, unknown>;
 
   switch (action.type) {
     case 'feed': {
-      const grams = num(p.grams, 'grams', { min: 1, max: 5000 });
+      const grams = num(p.grams, 'grams', { min: 1, max: P.MAX_FEED_GRAMS_PER_ACTION });
       const space = state.feederCapacityGram - state.feederGram;
       if (space <= 0.5) throw new ApiError(400, 'tempat pakan sudah penuh');
       const fromStock = Math.min(grams, space, state.feedGram);
@@ -201,7 +222,7 @@ export function applyAction(state: GameState, action: Action): Event[] {
       break;
     }
     case 'water': {
-      const ml = num(p.ml, 'ml', { min: 1, max: 5000 });
+      const ml = num(p.ml, 'ml', { min: 1, max: P.MAX_WATER_ML_PER_ACTION });
       const space = state.drinkerCapacityMl - state.drinkerMl;
       if (space <= 0.5) throw new ApiError(400, 'tempat minum sudah penuh');
       const fromStock = Math.min(ml, space, state.waterMl);
@@ -225,7 +246,7 @@ export function applyAction(state: GameState, action: Action): Event[] {
       const move = Math.min(state.eggsInCage, space);
       state.eggsInCage -= move;
       state.eggsInTray += move;
-      pushLog(state, `${move} telur dipanen ke egg tray${move < state.eggsInCage ? '' : '.'}`, 'info');
+      pushLog(state, `${move} telur dipanen ke egg tray (sisa ${state.eggsInCage} di kandang).`, 'info');
       break;
     }
     case 'sellEggs': {
@@ -264,10 +285,11 @@ export function applyAction(state: GameState, action: Action): Event[] {
       const cost = Math.round(count * state.market.doqPrice);
       needMoney(state, cost, 'DOQ');
       state.money -= cost;
-      const startIndex = state.quails.length + 1;
+      // id dari nomor urut monoton: tidak pernah bertabrakan walau ada cull
+      const startSeq = state.nextQuailSeq;
       for (let i = 0; i < count; i++) {
         state.quails.push({
-          id: `q${startIndex + i}-${state.clock.day}`,
+          id: `q${startSeq + i}-${state.clock.day}`,
           ageDays: P.START_AGE_DAYS,
           alive: true,
           hunger: 1,
@@ -277,6 +299,7 @@ export function applyAction(state: GameState, action: Action): Event[] {
           tier: quailTier(P.START_AGE_DAYS),
         });
       }
+      state.nextQuailSeq = startSeq + count;
       pushLog(state, `Beli ${count} DOQ, -Rp ${cost}.`, 'info');
       break;
     }
@@ -305,9 +328,10 @@ export function applyAction(state: GameState, action: Action): Event[] {
       for (const id of wanted) {
         if (!present.has(id)) throw new ApiError(400, `puyuh ${id} tidak ada di kandang`);
       }
+      // dedupe: kirim id dobel tetap dihitung sekali
       const drop = new Set(wanted);
       state.quails = state.quails.filter((q) => !drop.has(q.id));
-      pushLog(state, `${wanted.length} puyuh di-cull.`, 'warning');
+      pushLog(state, `${drop.size} puyuh di-cull.`, 'warning');
       break;
     }
     default:

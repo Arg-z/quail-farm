@@ -121,4 +121,50 @@ test('API end-to-end', async (t) => {
     assert.equal(state.id, gameId);
     assert.deepEqual(state, live);
   });
+
+  await t.test('aksi mustahil lewat HTTP → 400 dan state di server tidak berubah', async () => {
+    const before = ((await (await fetch(`${srv.base}/api/games/${gameId}`)).json()) as any).state;
+    const { status, body } = await post(srv.base, `/api/games/${gameId}/actions`, { type: 'collectEggs' });
+    assert.equal(status, 400);
+    assert.match(body.error, /telur/);
+    const after = ((await (await fetch(`${srv.base}/api/games/${gameId}`)).json()) as any).state;
+    assert.deepEqual(after, before);
+  });
+});
+
+test('determinisme lewat HTTP: seed sama + urutan tick/aksi sama → state sama', async (t) => {
+  const srv = await startServer();
+  t.after(() => srv.close());
+
+  const script = async (id: string): Promise<any> => {
+    for (const seconds of [1, 2.5, 10, 10, 4]) {
+      const r = await post(srv.base, `/api/games/${id}/tick`, { seconds });
+      assert.equal(r.status, 200);
+    }
+    for (const action of [
+      { type: 'feed', payload: { grams: 750 } },
+      { type: 'water', payload: { ml: 1200 } },
+      { type: 'clean' },
+      { type: 'buyFeed', payload: { kg: 3 } },
+    ]) {
+      const r = await post(srv.base, `/api/games/${id}/actions`, action);
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+    }
+    const res = await fetch(`${srv.base}/api/games/${id}`);
+    return ((await res.json()) as any).state;
+  };
+
+  const a = await post(srv.base, '/api/games', { seed: 31337 });
+  const b = await post(srv.base, '/api/games', { seed: 31337 });
+  assert.equal(a.status, 201);
+  const stateA = await script(a.body.state.id);
+  const stateB = await script(b.body.state.id);
+
+  assert.notEqual(stateA.id, stateB.id, 'id game memang berbeda');
+  const { id: idA, ...restA } = stateA;
+  const { id: idB, ...restB } = stateB;
+  void idA;
+  void idB;
+  assert.deepEqual(restA, restB);
+  assert.equal(restA.clock.totalMinutes, (1 + 2.5 + 10 + 10 + 4) * 48);
 });

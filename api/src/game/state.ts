@@ -7,6 +7,11 @@ export function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** Format ribuan gaya Indonesia (1.500.000) tanpa ICU/locale. */
+export function ribuan(v: number): string {
+  return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 export function newId(): string {
   return randomBytes(6).toString('hex');
 }
@@ -92,11 +97,12 @@ export function newGame(seed: number): GameState {
     weather: rollWeather(seed, day),
     market: rollMarket(seed, day),
     upgrades,
+    nextQuailSeq: P.START_QUAILS + 1,
     stats: { eggsToday: 0, eggsTotal: 0, deaths: 0, feedUsedTodayGram: 0, revenueToday: 0 },
     log: [],
   };
   refreshDerived(state);
-  pushLog(state, `Kandang baru, ${state.quails.length} DOQ umur ${P.START_AGE_DAYS} hari. Modal Rp 1.500.000.`, 'info');
+  pushLog(state, `Kandang baru, ${state.quails.length} DOQ umur ${P.START_AGE_DAYS} hari. Modal Rp ${ribuan(P.START_MONEY)}.`, 'info');
   return state;
 }
 
@@ -108,6 +114,24 @@ export function refreshDerived(state: GameState): void {
   state.drinkerCapacityMl = P.DRINKER_CAPACITY_ML[state.upgrades.drinker];
   state.eggTrayCapacity = P.EGG_TRAY_CAPACITY[state.upgrades.eggTray];
   state.densityPerM2 = round1(state.quails.length / area);
+}
+
+/**
+ * Normalisasi save lama / state dari disk sebelum dipakai:
+ * - `nextQuailSeq` belum ada di save v1.1 → turunkan dari id puyuh yang ada;
+ * - field turunan (kapasitas, kepadatan) dihitung ulang dari level upgrade.
+ */
+export function normalizeState(state: GameState): void {
+  let maxSeq = 0;
+  for (const q of state.quails) {
+    const m = /^q(\d+)/.exec(q.id);
+    if (m) maxSeq = Math.max(maxSeq, Number(m[1]));
+  }
+  const minSeq = maxSeq + 1;
+  if (!Number.isInteger(state.nextQuailSeq) || state.nextQuailSeq < minSeq) {
+    state.nextQuailSeq = minSeq;
+  }
+  refreshDerived(state);
 }
 
 export function pushLog(state: GameState, text: string, kind: 'info' | 'warning' | 'bad'): void {

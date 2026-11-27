@@ -47,6 +47,12 @@ export type GameState = {
     trend: MarketTrend;
   };
   upgrades: { cage: number; feeder: number; drinker: number; eggTray: number };
+  /**
+   * Nomor urut puyuh berikutnya. Monoton naik, dipakai untuk id puyuh baru
+   * (`q<n>-<hari>`) supaya id tidak pernah bertabrakan setelah cull/beli.
+   */
+  nextQuailSeq: number;
+
   stats: {
     eggsToday: number;
     eggsTotal: number;
