@@ -21,7 +21,15 @@ export const MAX_SIM_STEP_MINUTES = 15;
 export const LAY_START_AGE = 42;
 /** Game mulai dari DOQ umur 2 minggu (keputusan desain). */
 export const START_AGE_DAYS = 14;
-/** 1 telur per ±26 jam pada kondisi ideal (contract v1). */
+/**
+ * 1 telur per ±26 jam pada kondisi ideal (contract v1).
+ * ⚠️ Deviasi game: 26 jam = ±0,92 telur/ekor/hari ≈ 337 butir/tahun, di atas
+ * riset 250–300 butir/tahun (0,68–0,82/hari). Dengan 0,75/hari, pendapatan
+ * telur (±Rp 240/ekor/hari @ Rp 32.000/kg) tidak menutup pakan 21 g
+ * (±Rp 242) + air, jadi siklus dipendekkan supaya ekonomi tidak defisit.
+ * Tidak bisa "dicapai lewat kualitas < 1" seperti klaim komentar lama —
+ * kualitas ideal memang 1,0.
+ */
 export const EGG_CYCLE_MINUTES = 26 * 60;
 /** Bobot telur 8–12 g, acuan 10 g. */
 export const EGG_WEIGHT_G = 10;
