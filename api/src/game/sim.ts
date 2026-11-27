@@ -32,12 +32,23 @@ export function tick(state: GameState, seconds: number): Event[] {
     const step = Math.min(remaining, P.MAX_SIM_STEP_MINUTES, boundary - t);
     if (!(step > 0)) break;
 
-    state.clock.totalMinutes = t + step;
+    const dayBefore = Math.floor(t / P.DAY_MINUTES);
+    // Penjumlahan pecahan bisa berakhir beberapa ulp di bawah (atau di atas)
+    // boundary. Snap ke boundary supaya waktu tidak menyimpang dan rollover
+    // terjadi tepat sekali pada hari yang benar.
+    const summed = t + step;
+    const advanced = Math.abs(summed - boundary) < 1e-6 ? boundary : summed;
+    state.clock.totalMinutes = advanced;
     remaining -= step;
     syncClock(state);
-    simulateStep(state, step, events);
+    simulateStep(state, advanced - t, events);
 
-    if (Math.abs(state.clock.totalMinutes - boundary) < 1e-6) {
+    // Rollover mengikuti indeks hari bulat dari `totalMinutes`, bukan toleransi
+    // terhadap boundary. Client browser mengirim dt pecahan; dengan toleransi
+    // lama, tick yang berakhir 1e-12 menit sebelum tengah malam memicu
+    // `startNewDay` lebih awal, lalu tick berikutnya memicunya lagi → umur,
+    // cuaca, pasar, dan statistik harian maju dua kali untuk satu hari.
+    if (Math.floor(advanced / P.DAY_MINUTES) > dayBefore) {
       startNewDay(state, events);
     }
   }
