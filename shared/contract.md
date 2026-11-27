@@ -131,7 +131,6 @@ type Event =
 | `eggsInTray` / kapasitas | 0 / 30 |
 | `upgrades` | semua 0 → `cageCapacity` 36 ekor (0,72 m² × 50 ekor/m²) |
 | `nextQuailSeq` | 21 (20 puyuh awal `q1`..`q20`) |
-| `nextQuailSeq` | 21 (puyuh awal `q1`..`q20`) |
 | `weather`, `market` hari 1 | di-roll dari seed (deterministik) |
 
 ## Kapasitas & harga upgrade
@@ -151,9 +150,12 @@ type Event =
 - Kotoran menumpuk (acuan ±50 g/ekor ≈ 2 hari) → amonia: produksi turun dulu,
   `health` turun maks 0,12/hari, risiko mati maks 40%/hari (bertahap, bukan
   wipe dalam 1–2 hari game).
-- Layer (tier 2) menghasilkan 1 telur per ±26 jam pada kondisi ideal; telur
-  di kandang maksimum 50 butir. Saat penuh, produksi **berhenti** (progress
-  ditahan di 1) sampai telur dipanen — tidak ada telur yang hilang diam-diam.
+- Layer (tier 2) menghasilkan 1 telur per ±26 jam pada kondisi ideal
+  (⚠️ ±0,92/ekor/hari ≈ 337/tahun — di atas riset 250–300 butir/tahun;
+  26 jam dipilih supaya margin pakan+air tidak defisit, dicatat sebagai
+  deviasi game); telur di kandang maksimum 50 butir. Saat penuh, produksi
+  **berhenti** (progress ditahan di 1) sampai telur dipanen — tidak ada telur
+  yang hilang diam-diam.
 - Kepadatan: `cageCapacity` = 50 ekor/m² (batas riset). Produksi mulai turun
   di atas 40 ekor/m² (⚠️ ambang game), −2% per ekor/m², lantai 35% di 50.
   Kematian di kandang padat dilaporkan dengan alasan `stres`.
@@ -162,6 +164,11 @@ type Event =
   DOQ 2.500–4.500/ekor; air Rp 400/L ⚠️ (tidak ada di PARAMETER.md).
 
 ## Changelog
+- **Perbaikan 2026-11-27 (tanpa perubahan bentuk)** — save pra-v1.1 yang masih
+  menyimpan puyuh mati dengan `alive:false` di `quails` kini disaring saat
+  dimuat (`normalizeState`). Sebelumnya puyuh mati ikut makan, bertelur, dan
+  mengisi kapasitas/kepadatan kandang. Array `quails` tetap "hanya yang hidup"
+  seperti yang sudah tertulis di tipe `Quail`.
 - **v1.2 (2026-11-27, Backend)** — audit sim + hardening:
   - `state.nextQuailSeq` (number, aditif): nomor urut id puyuh. Id puyuh baru
     `q<n>-<hari>` memakai nomor ini, jadi tidak pernah bertabrakan setelah
