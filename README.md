@@ -36,10 +36,11 @@ curl -s localhost:8787/api/health
 Perintah lain:
 
 ```bash
-npm test               # node:test (58 test: sim, API, regresi)
+npm test               # node:test (61 test: sim, API, regresi, clock)
 npx tsc --noEmit       # typecheck strict
 bash scripts/smoke.sh  # main 30 hari game lewat HTTP (server harus jalan)
-bash scripts/restart-check.sh   # bukti state tahan restart (port 8799, data sementara)
+bash scripts/restart-check.sh     # bukti state tahan restart (port 8799, data sementara)
+bash scripts/determinism.sh       # seed sama + urutan sama → state sama (sha256), 400 tanpa mutasi
 ```
 
 Variabel lingkungan: `PORT` (default `8787`), `DATA_DIR` (default `api/data`).
