@@ -7,9 +7,9 @@ type SkyPalette = { top: THREE.Color; bottom: THREE.Color; sun: THREE.Color; sun
 const PALETTES: Record<string, SkyPalette> = {
   malam: { top: new THREE.Color('#0b1626'), bottom: new THREE.Color('#1b2a3c'), sun: new THREE.Color('#9fb6d8'), sunI: 0.25, hemiI: 0.35 },
   subuh: { top: new THREE.Color('#7f9dc0'), bottom: new THREE.Color('#e8cdb4'), sun: new THREE.Color('#ffcf9a'), sunI: 1.1, hemiI: 0.6 },
-  pagi: { top: new THREE.Color('#8fbbe0'), bottom: new THREE.Color('#dfe9ec'), sun: new THREE.Color('#fff2d8'), sunI: 2.2, hemiI: 0.85 },
-  siang: { top: new THREE.Color('#74a9d8'), bottom: new THREE.Color('#e2ecef'), sun: new THREE.Color('#fffaf0'), sunI: 2.6, hemiI: 1.0 },
-  sore: { top: new THREE.Color('#89a6c9'), bottom: new THREE.Color('#f3d3a8'), sun: new THREE.Color('#ffbf80'), sunI: 1.8, hemiI: 0.7 },
+  pagi: { top: new THREE.Color('#8fbbe0'), bottom: new THREE.Color('#cfe2ea'), sun: new THREE.Color('#fff2d8'), sunI: 2.2, hemiI: 0.85 },
+  siang: { top: new THREE.Color('#74a9d8'), bottom: new THREE.Color('#d6e6ec'), sun: new THREE.Color('#fffaf0'), sunI: 2.6, hemiI: 1.0 },
+  sore: { top: new THREE.Color('#89a6c9'), bottom: new THREE.Color('#eccfa8'), sun: new THREE.Color('#ffbf80'), sunI: 1.8, hemiI: 0.7 },
 };
 
 /** Dunia: renderer, kamera, langit, tanah, cuaca, siklus siang-malam. */
@@ -129,9 +129,9 @@ export class World {
           void main(){
             vec3 d = normalize(vDir);
             float h = clamp(d.y, -1.0, 1.0);
-            vec3 sky = mix(bottom, top, smoothstep(-0.02, 0.42, h));
+            vec3 sky = mix(bottom, top, smoothstep(-0.02, 0.2, h));
             // kabut tipis di kaki langit
-            sky = mix(sky, bottom, pow(1.0 - clamp(h, 0.0, 1.0), 6.0) * 0.35);
+            sky = mix(sky, bottom, pow(1.0 - clamp(h, 0.0, 1.0), 6.0) * 0.2);
             // piringan matahari + glow
             float sd = max(dot(d, normalize(sunDir)), 0.0);
             sky += sunColor * pow(sd, 10.0) * 0.28 * sunI;

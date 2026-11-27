@@ -57,6 +57,7 @@ export class Hud {
       </div>
 
       <div class="banner" data-k="banner"></div>
+      <div class="splash" data-k="splash"><div class="spinner"></div><div data-k="splashText">Menyambung ke server…</div></div>
       <div class="toasts" data-k="toasts"></div>
 
       <div class="hud-bottom">
@@ -73,6 +74,7 @@ export class Hud {
             <div>Telur di kandang <b data-k="eggsCage">–</b></div>
             <div>Egg tray <b data-k="eggsTray">–</b></div>
             <div>Stok pakan <b data-k="feedStock">–</b></div>
+            <div>Stok air <b data-k="waterStock">–</b></div>
           </div>
         </div>
       </div>
@@ -110,6 +112,8 @@ export class Hud {
       money: q('[data-k="money"]'),
       market: q('[data-k="market"]'),
       banner: q('[data-k="banner"]'),
+      splash: q('[data-k="splash"]'),
+      splashText: q('[data-k="splashText"]'),
       toasts: q('[data-k="toasts"]'),
       feedbar: q('[data-k="feedbar"]'),
       feednum: q('[data-k="feednum"]'),
@@ -125,6 +129,7 @@ export class Hud {
       eggsCage: q('[data-k="eggsCage"]'),
       eggsTray: q('[data-k="eggsTray"]'),
       feedStock: q('[data-k="feedStock"]'),
+      waterStock: q('[data-k="waterStock"]'),
       log: q('[data-k="log"]'),
       hover: q('[data-k="hover"]'),
       bird: q('[data-k="bird"]'),
@@ -198,15 +203,20 @@ export class Hud {
 
   private state: GameState | null = null;
 
-  setStatus(status: ConnStatus, version: string) {
+  // demo=true → angka di layar berasal dari data contoh lokal, bukan server.
+  setStatus(status: ConnStatus, version: string, demo = true) {
     const dot = this.el.dot;
     dot.className = 'dot ' + (status === 'online' ? '' : status === 'connecting' ? 'wait' : 'off');
+    // splash hanya selama status belum jelas — jangan tampilkan angka demo
+    // sambil masih "menyambung".
+    this.el.splash.classList.toggle('hide', status !== 'connecting');
     const banner = this.el.banner;
     if (status === 'offline') {
-      banner.innerHTML =
-        '<b>Server offline.</b> Tidak tersambung ke /api — yang tampil adalah <b>data contoh lokal</b>, bukan state server.';
+      banner.innerHTML = demo
+        ? '<b>Server offline.</b> Tidak tersambung ke /api — yang tampil adalah <b>data contoh lokal</b>, bukan state server. Mencoba lagi tiap 5 detik…'
+        : '<b>Server offline.</b> Mencoba lagi tiap 5 detik… Angka di layar adalah state terakhir dari server.';
       banner.classList.add('show');
-      banner.classList.add('demo');
+      banner.classList.toggle('demo', demo);
     } else if (status === 'connecting') {
       banner.textContent = 'Menyambung ke server…';
       banner.classList.add('show');
@@ -264,6 +274,7 @@ export class Hud {
     this.el.eggsCage.textContent = `${st.eggsInCage}`;
     this.el.eggsTray.textContent = `${st.eggsInTray} / ${st.eggTrayCapacity}`;
     this.el.feedStock.textContent = `${(st.feedGram / 1000).toFixed(1)} kg`;
+    this.el.waterStock.textContent = `${(st.waterMl / 1000).toFixed(1)} L`;
 
     // tombol dengan nilai
     const perEgg = (st.market.eggPricePerKg * EGG_WEIGHT_G) / 1000;

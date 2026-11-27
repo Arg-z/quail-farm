@@ -220,6 +220,43 @@ body {
   background: rgba(120, 88, 40, 0.95);
 }
 
+/* ---------- splash saat menyambung ---------- */
+.splash {
+  position: absolute;
+  inset: 0;
+  background: rgba(251, 246, 236, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  transition: opacity 0.25s;
+  z-index: 30;
+}
+
+.splash.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 4px solid rgba(122, 92, 58, 0.18);
+  border-top-color: var(--wood);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ---------- kartu kiri bawah ---------- */
 .hud-bottom {
   position: absolute;
@@ -567,5 +604,74 @@ body {
   }
   .hint {
     display: none;
+  }
+}
+
+/* Layar pendek (mis. jendela dashboard 780×437): tanpa ini panel aksi kanan
+   lebih tinggi dari viewport, jadi baris tombol teratas (Jual telur / Beli
+   pakan) terpotong di luar layar dan tidak bisa diklik. Padatkan, dan kalau
+   masih tidak muat biarkan panel bisa di-scroll. */
+@media (max-height: 640px) {
+  .hud-top {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 8px;
+  }
+  .brand,
+  .clock,
+  .money,
+  .speed {
+    padding: 6px 10px;
+  }
+  .hud-bottom {
+    left: 8px;
+    bottom: 8px;
+  }
+  .hud-right {
+    right: 8px;
+    bottom: 8px;
+    gap: 6px;
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .stats {
+    width: 196px;
+    padding: 8px 10px;
+  }
+  .stat {
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+  .stat .label {
+    flex-basis: 62px;
+  }
+  .stat .num {
+    flex-basis: 62px;
+  }
+  .kpi {
+    gap: 3px 8px;
+    padding-top: 6px;
+  }
+  .kpi div {
+    font-size: 11px;
+  }
+  .panel {
+    width: 238px;
+    padding: 8px 9px;
+  }
+  .panel h3 {
+    margin-bottom: 5px;
+  }
+  .actions {
+    gap: 4px;
+  }
+  .actions button {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+  .actions button small {
+    font-size: 9.5px;
   }
 }

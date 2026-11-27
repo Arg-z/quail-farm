@@ -32,8 +32,10 @@ export class Cage {
   private hitboxes = new Map<CageAnchor, THREE.Mesh>();
   private doorAngle = 0;
   private doorTarget = 0;
-  private trayOut = 0;
-  private trayTarget = 0;
+  // Nampan kotoran selalu agak tertarik keluar: kalau tersembunyi di bawah
+  // meja, sinar klik tertahan egg tray/pintu dan pemain tidak bisa bersihkan.
+  private trayOut = 0.4;
+  private trayTarget = 0.4;
 
   constructor() {
     this.buildTable();
@@ -370,7 +372,7 @@ export class Cage {
 
   openDoor(open: boolean) {
     this.doorTarget = open ? -1.15 : 0;
-    this.trayTarget = open ? 0.32 : 0;
+    this.trayTarget = open ? 0.66 : 0.4;
   }
 
   update(dt: number) {

@@ -5,6 +5,7 @@ import { Eggs } from './scene/Eggs';
 import { Quails } from './scene/Quails';
 import { World } from './scene/World';
 import { Hud, type Speed } from './ui/Hud';
+import { WEATHER_TEXT } from './ui/format';
 import { Api, ApiError } from './net/api';
 import { createDemoState, demoAct, demoTick } from './net/demo';
 import type { Action, GameEvent, GameState } from './types';
@@ -29,49 +30,97 @@ let state: GameState = createDemoState();
 let gameId = '';
 let speed: Speed = 1;
 let aliveSig = '';
+let prevEggPrice = state.market.eggPricePerKg;
+// Urutan request: respons yang datang terlambat (tick lama) tidak boleh
+// menimpa state yang lebih baru dari aksi.
+let reqSeq = 0;
+let appliedSeq = 0;
 
 const hud = new Hud(hudRoot, { onAction: (a) => void act(a), onSpeed: (s) => setSpeed(s) });
 
 // ---------------------------------------------------------------------------
 // boot: sambung ke /api. Kalau gagal → mode demo (banner merah WAJIB muncul).
+// Game lama hanya dibuang kalau server bilang 404 (hilang). Kalau gagal karena
+// jaringan, progres di localStorage JANGAN ditimpa game baru.
 // ---------------------------------------------------------------------------
-async function boot() {
-  hud.setStatus('connecting', '');
-  try {
-    const health = await api.health();
-    const stored = localStorage.getItem('quailFarm.gameId');
-    if (stored) {
-      try {
-        state = await api.getGame(stored);
-        gameId = stored;
-        mode = 'online';
-      } catch {
-        // game lama hilang (server restart) → buat baru di bawah
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+let connecting = false;
+let hadOnline = false;
+let offlineNotified = false;
+
+async function connect(attempts = 3): Promise<boolean> {
+  if (connecting) return mode === 'online';
+  connecting = true;
+  hud.setStatus('connecting', api.version);
+  let lastErr: unknown = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const health = await api.health();
+      const stored = localStorage.getItem('quailFarm.gameId');
+      let id = gameId;
+      if (stored) {
+        try {
+          state = await api.getGame(stored);
+          id = stored;
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status !== 404) throw err;
+          console.warn('[quail-farm] game lama tidak ada di server, membuat game baru');
+          localStorage.removeItem('quailFarm.gameId');
+          id = '';
+        }
       }
-    }
-    if (mode !== 'online') {
-      const created = await api.createGame();
-      state = created;
-      gameId = created.id;
-      localStorage.setItem('quailFarm.gameId', gameId);
+      if (!id) {
+        const created = await api.createGame();
+        state = created;
+        id = created.id;
+        localStorage.setItem('quailFarm.gameId', id);
+      }
+      const reborn = !hadOnline;
+      gameId = id;
       mode = 'online';
+      hadOnline = true;
+      connecting = false;
+      offlineNotified = false;
+      prevEggPrice = state.market.eggPricePerKg;
+      aliveSig = aliveSignature(state);
+      applyVisual(state);
+      hud.render(state);
+      hud.setStatus('online', health.version);
+      hud.toast(reborn ? 'Tersambung ke server — permainan dimulai' : 'Tersambung lagi ke server', 'good');
+      return true;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) await sleep(700 * (i + 1));
     }
-    hud.setStatus('online', health.version);
-    hud.toast('Tersambung ke server — permainan dimulai', 'good');
-  } catch {
-    mode = 'demo';
-    state = createDemoState();
-    hud.setStatus('offline', api.version);
-    console.warn('[quail-farm] /api tidak tersedia — memakai data contoh lokal (mode demo).');
   }
-  aliveSig = aliveSignature(state);
-  applyVisual(state);
-  hud.render(state);
+  connecting = false;
+  // Hanya jatuh ke data contoh kalau belum pernah punya state server. Kalau
+  // koneksi putus di tengah permainan, angka terakhir server tetap ditampilkan.
+  if (mode !== 'online') {
+    state = createDemoState();
+    prevEggPrice = state.market.eggPricePerKg;
+    aliveSig = aliveSignature(state);
+    applyVisual(state);
+    hud.render(state);
+  }
+  hud.setStatus('offline', api.version, mode !== 'online');
+  if (!offlineNotified) {
+    offlineNotified = true;
+    hud.toast('Server offline — mencoba lagi…', 'bad');
+  }
+  console.warn('[quail-farm] /api tidak tersedia', lastErr);
+  return false;
 }
 
 api.onStatusChange((s) => {
-  if (mode === 'online') hud.setStatus(s, api.version);
+  if (connecting) return; // status antara saat connect() jangan kedip di layar
+  hud.setStatus(s, api.version, mode !== 'online');
 });
+
+// Selama server mati, coba lagi tiap 5 detik tanpa membuat game baru.
+setInterval(() => {
+  if (!connecting && api.status === 'offline') void connect(1);
+}, 5000);
 
 // ---------------------------------------------------------------------------
 // aksi
@@ -87,7 +136,10 @@ async function act(a: Action) {
     return;
   }
   try {
+    const seq = ++reqSeq;
     const res = await api.action(gameId, a);
+    if (seq < appliedSeq) return; // sudah ada state yang lebih baru
+    appliedSeq = seq;
     state = res.state;
     applyVisual(state);
     hud.render(state);
@@ -146,11 +198,18 @@ function handleEvents(events: GameEvent[]) {
         hud.toast('Seekor puyuh mati (' + ev.reason + ')', 'bad');
         break;
       case 'weather':
-        hud.toast(`Cuaca berubah: ${ev.weather}`);
+        hud.toast(`Cuaca berubah: ${WEATHER_TEXT[ev.weather] ?? ev.weather}`);
         break;
-      case 'market':
-        hud.toast(`Harga telur ${ev.eggPricePerKg >= state.market.eggPricePerKg ? 'naik' : 'turun'} ke Rp${ev.eggPricePerKg.toLocaleString('id-ID')}/kg`);
+      case 'market': {
+        const dir = ev.eggPricePerKg > prevEggPrice ? 'naik' : ev.eggPricePerKg < prevEggPrice ? 'turun' : 'tetap';
+        prevEggPrice = ev.eggPricePerKg;
+        hud.toast(
+          dir === 'tetap'
+            ? `Harga telur tetap di Rp${ev.eggPricePerKg.toLocaleString('id-ID')}/kg`
+            : `Harga telur ${dir} ke Rp${ev.eggPricePerKg.toLocaleString('id-ID')}/kg`
+        );
         break;
+      }
       case 'message':
         hud.toast(ev.text);
         break;
@@ -360,8 +419,11 @@ let busy = false;
 async function sendTick(seconds: number) {
   if (busy) return;
   busy = true;
+  const seq = ++reqSeq;
   try {
     const res = await api.tick(gameId, seconds);
+    if (seq < appliedSeq) return; // aksi yang lebih baru sudah diterapkan
+    appliedSeq = seq;
     state = res.state;
     handleEvents(res.events);
   } catch (err) {
@@ -439,6 +501,15 @@ window.addEventListener('keydown', (e) => {
   },
   speed: (s: Speed) => setSpeed(s),
   act,
+  /** Debug: apa yang kena di koordinat layar (untuk QA klik 3D). */
+  pickAt: (x: number, y: number) => pick(x, y),
+  anchorScreen: (name: string) => {
+    world.camera.updateMatrixWorld(true);
+    const v = cage.anchorWorld(name as never);
+    const p = v.project(world.camera);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
+  },
   renderer: world.renderer,
   world,
   camera: world.camera,
@@ -449,4 +520,4 @@ window.addEventListener('keydown', (e) => {
 applyVisual(state);
 hud.render(state);
 requestAnimationFrame(frame);
-void boot();
+void connect();

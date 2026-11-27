@@ -34,9 +34,9 @@ export class Api {
     for (const fn of this.onStatus) fn(s);
   }
 
-  private async req<T>(path: string, init?: RequestInit): Promise<T> {
+  private async req<T>(path: string, init?: RequestInit, timeoutMs = 6000): Promise<T> {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(this.base + path, {
         ...init,
@@ -65,20 +65,23 @@ export class Api {
     }
   }
 
+  // Timeout connect sengaja panjang: saat halaman baru dibuka, main thread
+  // diblok inisialisasi WebGL (parah di renderer software). Timer 6 detik bisa
+  // terpicu sebelum respons sempat diproses → app salah kira server mati.
   async health(): Promise<{ ok: boolean; version: string }> {
-    return this.req('/health');
+    return this.req('/health', undefined, 20000);
   }
 
   async createGame(seed?: number): Promise<GameState> {
     const r = await this.req<{ state: GameState }>('/games', {
       method: 'POST',
       body: JSON.stringify(seed === undefined ? {} : { seed }),
-    });
+    }, 20000);
     return r.state;
   }
 
   async getGame(id: string): Promise<GameState> {
-    const r = await this.req<{ state: GameState }>(`/games/${encodeURIComponent(id)}`);
+    const r = await this.req<{ state: GameState }>(`/games/${encodeURIComponent(id)}`, undefined, 20000);
     return r.state;
   }
 
