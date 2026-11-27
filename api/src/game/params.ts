@@ -80,8 +80,8 @@ export const UPGRADE_COST: Record<'cage' | 'feeder' | 'drinker' | 'eggTray', num
  * 120 g dan rasio ekskreta unggas ±15–20% bobot/hari. Sumber belum diverifikasi.
  */
 export const MANURE_G_PER_BIRD_DAY = 22;
-/** ⚠️ Ambang kotoran yang mulai menekan kesehatan: 20 g/ekor menumpuk. */
-export const MANURE_TOLERANCE_KG_PER_BIRD = 0.025;
+/** ⚠️ Ambang kotoran yang mulai menekan kesehatan: ±50 g/ekor (±2 hari menumpuk). */
+export const MANURE_TOLERANCE_KG_PER_BIRD = 0.05;
 /** ⚠️ Telur di kandang pecah/terinjak kalau dibiarkan menumpuk. */
 export const CAGE_EGG_CAP = 50;
 
@@ -103,6 +103,16 @@ export const MORTALITY_BASE_GROWER = 0.0015;
 export const MORTALITY_BASE_LAYER = 0.001;
 /** Di bawah health ini, risiko mati naik linear. */
 export const HEALTH_DEATH_THRESHOLD = 0.35;
+/**
+ * ⚠️ Laju kerusakan kesehatan oleh amonia, per hari game, di atas ambang
+ * kotoran. Tanpa dibersihkan, produksi turun dulu dan kematian datang
+ * bertahap — bukan wipe dalam 1–2 hari game (30–60 detik nyata).
+ */
+export const AMMONIA_DAMAGE_MAX_PER_DAY = 0.12;
+export const AMMONIA_DAMAGE_PER_RATIO = 0.08;
+/** ⚠️ Risiko kematian tambahan per 1,0 kekurangan health di bawah ambang. */
+export const DEATH_RISK_PER_HEALTH = 1.0;
+export const DEATH_RISK_MAX_PER_DAY = 0.4;
 
 // --- batas wajar request -------------------------------------------------
 export const MAX_FEED_KG_PER_ACTION = 500;

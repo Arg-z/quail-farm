@@ -88,6 +88,13 @@ function simulateStep(state: GameState, minutes: number, events: Event[]): void 
   state.manureKg = r3(state.manureKg + manureG / 1000);
 
   const ammoniaRatio = state.manureKg / Math.max(1e-9, birds.length * P.MANURE_TOLERANCE_KG_PER_BIRD);
+  if (ammoniaRatio > 1) {
+    // Sekali per hari game: beri tahu pemain kenapa kesehatan turun.
+    const warn = 'Kotoran menumpuk — amonia menekan kesehatan. Bersihkan nampan.';
+    if (!state.log.some((l) => l.day === state.clock.day && l.text === warn)) {
+      pushLog(state, warn, 'warning');
+    }
+  }
   const area = P.CAGE_AREA_M2_PER_LEVEL * (state.upgrades.cage + 1);
   const density = birds.length / area;
   // Stres kepadatan: produksi turun mulai 40 ekor/m² (batas keras kandang 50).
@@ -105,7 +112,10 @@ function simulateStep(state: GameState, minutes: number, events: Event[]): void 
     let dHealth = 0;
     if (q.hunger < 0.5) dHealth -= (0.5 - q.hunger) * 0.5 * (minutes / P.DAY_MINUTES);
     if (q.thirst < 0.5) dHealth -= (0.5 - q.thirst) * 0.7 * (minutes / P.DAY_MINUTES);
-    if (ammoniaRatio > 1) dHealth -= Math.min(0.35, (ammoniaRatio - 1) * 0.25) * (minutes / P.DAY_MINUTES);
+    if (ammoniaRatio > 1) {
+      dHealth -= Math.min(P.AMMONIA_DAMAGE_MAX_PER_DAY, (ammoniaRatio - 1) * P.AMMONIA_DAMAGE_PER_RATIO) *
+        (minutes / P.DAY_MINUTES);
+    }
     if (q.hunger > 0.7 && q.thirst > 0.7 && ammoniaRatio <= 1) dHealth += 0.25 * (minutes / P.DAY_MINUTES);
     q.health = clamp01(q.health + dHealth);
 
@@ -160,8 +170,13 @@ function startNewDay(state: GameState, events: Event[]): void {
     }
 
     const base = q.ageDays < P.LAY_START_AGE ? P.MORTALITY_BASE_GROWER : P.MORTALITY_BASE_LAYER;
-    const risk =
-      base + (q.health < P.HEALTH_DEATH_THRESHOLD ? (P.HEALTH_DEATH_THRESHOLD - q.health) * 2 : 0);
+    const risk = Math.min(
+      P.DEATH_RISK_MAX_PER_DAY,
+      base +
+        (q.health < P.HEALTH_DEATH_THRESHOLD
+          ? (P.HEALTH_DEATH_THRESHOLD - q.health) * P.DEATH_RISK_PER_HEALTH
+          : 0),
+    );
     const roll = rngFor(state.seed, day, 'death', q.id)();
     if (roll < risk) dead.push(q);
   }

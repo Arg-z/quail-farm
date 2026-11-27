@@ -122,6 +122,35 @@ test('kotoran sebanding pakan yang dimakan (puyuh kelaparan < kenyang)', () => {
   assert.ok(starved.manureKg < fed.manureKg * 0.1, `kotoran puyuh kelaparan ${starved.manureKg}`);
 });
 
+test('kotoran menumpuk: penalti bertahap, bukan wipe dalam 2–3 hari game', () => {
+  const s = layerFarm(606);
+  const keepFed = (): void => {
+    s.feederGram = s.feederCapacityGram;
+    s.drinkerMl = s.drinkerCapacityMl;
+  };
+
+  // 3 hari tanpa membersihkan: kesehatan boleh turun, tapi belum ada yang mati.
+  for (let i = 0; i < 9; i++) {
+    tick(s, 10);
+    keepFed();
+  }
+  assert.equal(s.quails.length, 20, '3 hari tanpa bersih belum boleh mematikan puyuh');
+  assert.ok(s.manureKg > 1, `kotoran menumpuk: ${s.manureKg} kg`);
+  assert.ok(s.quails[0]!.health < 1, 'amonia mulai menurunkan kesehatan');
+  assert.ok(
+    s.log.some((l) => l.kind === 'warning' && /Kotoran menumpuk/.test(l.text)),
+    'pemain harus diberi peringatan amonia',
+  );
+
+  // 10 hari tanpa membersihkan: kematian bertahap, bukan seluruh kandang.
+  for (let i = 0; i < 21; i++) {
+    tick(s, 10);
+    keepFed();
+  }
+  assert.ok(s.stats.deaths > 0, '10 hari tanpa bersih harus ada korban');
+  assert.ok(s.quails.length > 0, 'tidak boleh wipe total dalam 10 hari game');
+});
+
 test('puyuh yang mati karena stres kepadatan diberi alasan "stres"', () => {
   const s = layerFarm(505);
   applyAction(s, { type: 'buyQuail', payload: { count: 16 } });
