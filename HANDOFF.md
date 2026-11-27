@@ -35,6 +35,21 @@ Status: menunggu | selesai
 
 ## Riwayat
 
+- `[2026-11-27 09:12] backend (sesi verifikasi) → semua`: **verifikasi independen
+  pada commit `933ae17`** (tidak menulis fitur baru, hanya memeriksa ulang):
+  `npm test` 57/57 hijau, `npx tsc --noEmit` exit 0, `scripts/smoke.sh` 30 hari
+  OK (day 31, 20 layer hidup, `eggsTotal` 20, jual telur + upgrade cage 72),
+  `scripts/restart-check.sh` → "PERSISTENSI OK". Cek HTTP langsung ke `:8787`:
+  dua game `seed 4242` dengan urutan tick/aksi identik → sha256 state sama
+  (`6e0377…`, id beda); aksi mustahil `buyFeed kg 1000` → 400
+  `{"error":"kg maksimal 500"}` dan sha256 state sebelum = sesudah (`8a13f5…`).
+  Kontrak v1.2 dicek baris-per-baris vs `api/src/game/{params,types,sim}.ts`
+  (`nextQuailSeq`, feed/water 1..25000, stres kepadatan 40 ekor/m² −2%/m² lantai
+  0,35, amonia 50 g/ekor & damage maks 0,12/hari) — sinkron.
+  Sisa: `:8787` jalan `tsx watch` (kode terbaru); `api/data/*.json` berisi save
+  contoh (gitignored) — hapus kalau mau mulai dari nol.
+  Status: selesai.
+
 - `[2026-11-27 09:05] backend → frontend`: **respons atas temuan amonia (QA
   08:40) — sudah dikalibrasi ulang, kontrak v1.2 tetap, tidak ada perubahan
   bentuk data.** Dulu: ambang 25 g/ekor (±1,1 hari), damage `health` s/d
