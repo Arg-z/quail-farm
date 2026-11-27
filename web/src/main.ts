@@ -187,6 +187,7 @@ function applyVisual(st: GameState) {
 function handleEvents(events: GameEvent[]) {
   if (!events.length) return;
   let eggCount = 0;
+  const deaths: Record<string, number> = {};
   for (const ev of events) {
     switch (ev.kind) {
       case 'egg':
@@ -194,8 +195,7 @@ function handleEvents(events: GameEvent[]) {
         quails.celebrateLay(ev.quailId);
         break;
       case 'death':
-        sfx.error();
-        hud.toast('Seekor puyuh mati (' + ev.reason + ')', 'bad');
+        deaths[ev.reason] = (deaths[ev.reason] ?? 0) + 1;
         break;
       case 'weather':
         hud.toast(`Cuaca berubah: ${WEATHER_TEXT[ev.weather] ?? ev.weather}`);
@@ -214,6 +214,13 @@ function handleEvents(events: GameEvent[]) {
         hud.toast(ev.text);
         break;
     }
+  }
+  // Gabung kematian dalam satu batch: 5 ekor mati jangan jadi 5 toast.
+  const deathCount = Object.values(deaths).reduce((a, b) => a + b, 0);
+  if (deathCount > 0) {
+    sfx.error();
+    const reasons = Object.entries(deaths).map(([r, n]) => `${n} ${r}`).join(', ');
+    hud.toast(deathCount === 1 ? `Seekor puyuh mati (${reasons})` : `${deathCount} puyuh mati (${reasons})`, 'bad');
   }
   if (eggCount > 0) {
     sfx.egg();
@@ -265,7 +272,7 @@ function reactToAction(a: Action) {
 // ---------------------------------------------------------------------------
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
-let down: { x: number; y: number; t: number } | null = null;
+let down: { x: number; y: number; moved: number } | null = null;
 let lastHover = 0;
 let hoverKey = '';
 const doorOpen = { value: false };
@@ -298,15 +305,17 @@ function pick(clientX: number, clientY: number) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  down = { x: e.clientX, y: e.clientY, moved: 0 };
 });
 
 canvas.addEventListener('pointerup', (e) => {
   if (!down) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-  const dur = performance.now() - down.t;
+  // Klik = pointer tidak bergerak. Jangan pakai durasi: di mesin lambat
+  // (renderer software) pointerdown & pointerup bisa berjauhan >0,6 s
+  // sehingga klik biasa ikut dibuang sebagai drag.
+  const moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
   down = null;
-  if (moved > 6 || dur > 600) return; // itu drag orbit, bukan klik
+  if (moved > 6) return; // itu drag orbit, bukan klik
   const hit = pick(e.clientX, e.clientY);
   if (!hit) {
     hud.showBird(null);
@@ -325,8 +334,12 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (down) {
+    down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+    return;
+  }
   const now = performance.now();
-  if (down || now - lastHover < 70) return;
+  if (now - lastHover < 70) return;
   lastHover = now;
   const hit = pick(e.clientX, e.clientY);
   const key = hit ? (hit.kind === 'bird' ? `bird:${hit.bird.id}` : `anc:${hit.anchor}`) : '';

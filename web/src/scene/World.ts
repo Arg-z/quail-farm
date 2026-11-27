@@ -12,6 +12,22 @@ const PALETTES: Record<string, SkyPalette> = {
   sore: { top: new THREE.Color('#89a6c9'), bottom: new THREE.Color('#eccfa8'), sun: new THREE.Color('#ffbf80'), sunI: 1.8, hemiI: 0.7 },
 };
 
+/** true kalau WebGL dijalankan rasterizer software (tanpa GPU). */
+function detectSoftwareGL(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return true;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    const lose = gl.getExtension('WEBGL_lose_context');
+    lose?.loseContext();
+    return /swiftshader|llvmpipe|softwarerasterizer|software/i.test(gpu);
+  } catch {
+    return false;
+  }
+}
+
 /** Dunia: renderer, kamera, langit, tanah, cuaca, siklus siang-malam. */
 export class World {
   renderer: THREE.WebGLRenderer;
@@ -40,14 +56,14 @@ export class World {
   softwareGL = false;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-
-    // Deteksi renderer software (SwiftShader/llvmpipe): matikan bayangan dan
-    // paksa pixel ratio 1 supaya tetap jalan di mesin tanpa GPU.
-    const gl = this.renderer.getContext();
-    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
-    this.softwareGL = /swiftshader|llvmpipe|softwarerasterizer|software/i.test(gpu);
+    // Deteksi renderer software SEBELUM membuat renderer: MSAA (antialias)
+    // di SwiftShader/llvmpipe memakan waktu frame berkali-kali lipat.
+    this.softwareGL = detectSoftwareGL();
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !this.softwareGL,
+      powerPreference: 'high-performance',
+    });
 
     this.renderer.setPixelRatio(this.softwareGL ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.softwareGL;

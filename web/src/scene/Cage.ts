@@ -252,7 +252,9 @@ export class Cage {
     // Nampan digantung di bawah meja, bukan menempel di bawah lantai: kalau
     // terlalu tinggi nampan tertutup papan meja dan tidak bisa diklik.
     const y = this.baseY - 0.30;
-    g.position.set(0, y, 0);
+    // Nampan ditarik sedikit keluar (0,3 m) supaya bibir depannya terlihat
+    // dari kamera atas; kalau tersembunyi di bawah papan meja, tidak bisa diklik.
+    g.position.set(0, y, 0.30);
     const mat = std(PALETTE.metalDark, { metalness: 0.4, roughness: 0.6 });
     g.add(makeBox(this.width - 0.1, 0.02, this.depth - 0.1, mat, 0, 0, 0));
     g.add(makeBox(this.width - 0.1, 0.05, 0.02, mat, 0, 0.025, this.depth / 2 - 0.05));

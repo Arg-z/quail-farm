@@ -47,7 +47,7 @@ export type GameState = {
   eggsInTray: number;
   eggTrayCapacity: number;
   cageCapacity: number; // maks ekor
-  densityPerM2: number; // ekor/m²; stres kalau > 50
+  densityPerM2: number; // ekor/m²; stres kalau > 40 (kontrak v1.2)
   weather: { kind: WeatherKind; tempC: number; humidity: number };
   market: {
     eggPricePerKg: number;
@@ -95,7 +95,8 @@ export const LAY_EFFICIENCY = 0.75; // praktik modern 75–85%, acuan 0.75
 export const EGG_WEIGHT_G = 10; // 8–12 g, acuan 10 g
 export const FEED_LAYER_G_PER_DAY = 21; // acuan game 20–22 g/ekor/hari
 export const WATER_ML_PER_DAY = 43; // ≈2× pakan
-export const DENSITY_MAX = 50; // ekor/m² untuk layer
+export const DENSITY_MAX = 50; // ekor/m² batas atas kandang
+export const DENSITY_STRESS = 40; // ekor/m² ambang stres (kontrak v1.2)
 
 /** Harga air (Rp/liter) — ada di shared/contract.md, bukan di PARAMETER.md. */
 export const WATER_PRICE_PER_L = 400;

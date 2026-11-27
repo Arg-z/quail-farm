@@ -1,5 +1,5 @@
 import type { Action, GameState, Quail } from '../types';
-import { DENSITY_MAX, EGG_WEIGHT_G, QUAIL_LAY_AGE_DAYS, UPGRADE_PRICE, WATER_PRICE_PER_L } from '../types';
+import { DENSITY_MAX, DENSITY_STRESS, EGG_WEIGHT_G, QUAIL_LAY_AGE_DAYS, UPGRADE_PRICE, WATER_PRICE_PER_L } from '../types';
 import type { ConnStatus } from '../net/api';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -265,7 +265,8 @@ export class Hud {
     this.el.manurenum.textContent = `${st.manureKg.toFixed(2)} kg`;
 
     const density = st.densityPerM2 ?? 0;
-    setBar(this.el.densitybar, density / DENSITY_MAX, 0.5, 0.25, true);
+    // warn mulai ambang stres (40 ekor/m²), bad mendekati 50
+    setBar(this.el.densitybar, density / DENSITY_MAX, 1 - DENSITY_STRESS / DENSITY_MAX, 0.04, true);
     this.el.densitynum.textContent = `${Math.round(density)} / ${DENSITY_MAX} per m²`;
 
     this.el.alive.textContent = st.cageCapacity ? `${alive.length} / ${st.cageCapacity}` : `${alive.length}`;
@@ -327,6 +328,9 @@ export class Hud {
   }
 
   toast(text: string, kind: 'info' | 'good' | 'bad' = 'info') {
+    // Tumpukan toast bisa menutupi kandang (mis. saat banyak puyuh mati).
+    const box = this.el.toasts;
+    while (box.children.length >= 4) box.firstElementChild?.remove();
     const d = document.createElement('div');
     d.className = `toast ${kind === 'info' ? '' : kind}`;
     d.textContent = text;
