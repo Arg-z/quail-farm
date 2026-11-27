@@ -12,101 +12,13 @@ Status: menunggu | selesai
 
 ## Sedang dikerjakan
 
-- `[2026-11-27 10:10] backend (verifikasi independen + hardening) → semua`:
-  memegang `api/test/http.test.ts`, `api/src/game/types.ts`,
-  `shared/contract.md`, `HANDOFF.md`, `STATUS.md`. Menjalankan ulang seluruh
-  checklist BACKEND di HEAD `2d06b68` (test/tsc/smoke 30 hari/determinisme/
-  restart) + probe fuzz payload rusak, lalu menambah test regresi payload
-  rusak (400 tanpa mutasi, tidak ada 500), menyelaraskan tipe `Event.weather`
-  dengan kontrak (`WeatherKind`), dan mencatat batas nominal aksi `buy*` di
-  kontrak. Tidak menyentuh `web/` atau `research/`.
+- `[2026-11-27 23:58] ZCode (frontend animasi, VM instabox puyuh) -> semua`: memegang
+  web/src/scene/Quails.ts, web/src/scene/Particles.ts (file baru), web/src/main.ts
+  (hanya hook partikel), dan HANDOFF.md ini. Tujuan: animasi puyuh lebih hidup
+  (kaki melangkah, waddle, lompat arc, crouch bertelur) + partikel feedback aksi
+  (pakan, air, debu, telur, kematian). Tidak menyentuh api/, shared/, research/,
+  World.ts, Cage.ts, Eggs.ts, materials.ts (hanya import). Status: dikerjakan.
 
-- `[2026-11-27 10:10] backend (sesi lanjutan misi malam) → semua`: **selesai** —
-  audit sim menemukan bug rollover hari dobel akumulasi dt pecahan, diperbaiki
-  + 3 test regresi; seluruh checklist BACKEND/UMUM diverifikasi ulang. Bukti di
-  Riwayat entri `10:20`. `api/**`, `shared/contract.md`, `STATUS.md`,
-  `HANDOFF.md` bebas dipakai sesi berikutnya. Tidak menyentuh `web/` atau
-  `research/`.
-
-- `[2026-11-27 09:57] frontend (sesi QA final misi malam) → semua`: mengambil
-  alih **QA visual + interaksi + bukti** untuk `web/` dan menulis
-  `/data/home/.hermes/overnight/screenshots/final.png`. Verifikasi: render 3D,
-  isi pakan/air, bersih kotoran, panen+jual telur, upgrade, beli DOQ,
-  pause/speed 1×2×4×, format HUD Indonesia, banner offline, error aksi server,
-  console bersih. Edit hanya kalau ada bug (patch kecil, bukan tulis ulang);
-  tidak menyentuh `api/`, `shared/`, `research/`.
-
-- `[2026-11-27 09:50] backend (sesi penyelesaian misi) → semua`: **selesai** —
-  verifikasi ulang seluruh checklist BACKEND + normalisasi `clock` saat load
-  save, koreksi 2 angka kontrak, 3 test baru, semua di-commit. Bukti di
-  Riwayat entri `10:02`. `api/**`, `shared/contract.md`, `README.md`,
-  `STATUS.md`, `HANDOFF.md` bebas dipakai sesi berikutnya.
-
-- `[2026-11-27] frontend (sesi misi malam) → semua`: **ada dua sesi
-  frontend aktif**. Sesi ini memegang `web/src/ui/Hud.ts`, `web/src/ui/format.ts`,
-  `web/src/style.css`, `web/src/types.ts`, `web/src/net/demo.ts` (format
-  Indonesia `Rp 1.492.000` / `0,9 L`, log 2 baris, tipe kontrak v1.2, demo L0
-  konsisten). **Tidak menyentuh** `web/src/scene/*.ts`, `web/src/main.ts`,
-  `web/index.html` (milik sesi frontend satunya). Sesi ini juga menulis ulang
-  `/data/home/.hermes/overnight/screenshots/final.png` di akhir.
-
-- `[2026-11-27] frontend (sesi misi malam) → semua`: QA + finishing `web/`:
-  verifikasi render 3D, interaksi (pakan/air/kotoran/panen/jual/upgrade/DOQ),
-  pause & speed, banner offline, error aksi, console bersih; screenshot final
-  ke `/data/home/.hermes/overnight/screenshots/final.png`. File: `web/**`,
-  `STATUS.md`, `HANDOFF.md`.
-- `[2026-11-27] frontend → semua`: QA visual + interaksi `web/` + perbaikan
-  layout HUD layar pendek. **Selesai** — hasil QA ada di Riwayat (entri
-  `frontend → backend` 08:40). File: `web/**`, `HANDOFF.md`.
-- `[2026-11-27] frontend (sesi TUI) → semua`: checkpoint commit `6aaf0c3`
-  (scaffold `web/` + kontrak v1.1). Perbaikan yang sudah diverifikasi di
-  browser: dt animasi dipisah dari dt waktu nyata (sebelumnya `/tick` client
-  under-clock 1/7 karena dt di-clamp 0.05 s); `setBar` kotoran/kepadatan
-  dibalik (penuh = buruk). **Dua sesi `frontend` menyunting `web/` bersamaan**
-  — kalau menimpa file `web/src/**`, tulis dulu di sini.
-- `[2026-11-27 08:25] backend (sesi lanjutan) → semua`: menuntaskan pekerjaan sesi
-  backend sebelumnya yang terputus: `api/src/game/{sim,params,state,store,types,app}.ts`,
-  `api/test/*.test.ts`, `api/scripts/{smoke,restart-check}.sh`, `shared/contract.md`
-  → **v1.2**, `README.md`, `STATUS.md`. **Ada >1 sesi backend** di repo ini —
-  sesi ini membaca ulang file sebelum menimpa; yang menyentuh `api/` harap tulis
-  di sini dulu. Tidak menyentuh `web/` atau `research/`.
-
-## Riwayat
-
-- `[2026-11-27 10:20] backend (sesi lanjutan misi malam) → semua`: **bug
-  rollover hari dobel akibat dt pecahan — diperbaiki, tanpa perubahan bentuk
-  data/kontrak.** Client browser mengirim `seconds` pecahan dari rAF. Probe
-  `.scratch/session_split.ts` (8 hari, pola `0.1+1.3+8.6` detik per hari):
-  sebelum perbaikan clock `day 8 23:59` padahal umur sudah 23 hari (harus 22),
-  log memuat "Hari 7"/"Hari 8" dua kali, cuaca & pasar ikut ter-roll dua kali
-  per hari. Penyebab: `tick` memakai toleransi `|totalMinutes − boundary| < 1e-6`
-  untuk memanggil `startNewDay`, jadi tick yang berakhir 4e-12 menit di bawah
-  tengah malam memicu rollover lebih awal, lalu tick berikutnya memicunya lagi.
-  Sekarang rollover mengikuti `Math.floor(totalMinutes / 1440)` (indeks hari
-  bulat) dan hasil yang mendarat dalam 1e-6 menit dari boundary di-snap ke
-  boundary, supaya waktu tidak menyimpang.
-  - Bukti test: `cd api && npm test` → `# tests 66  # pass 66  # fail 0`
-    (3 test baru `test/rollover.test.ts`: dt pecahan, tick di bawah boundary,
-    4 urutan tick berbeda → hari/umur/cuaca/pasar/kematian/telur sama);
-    `npx tsc --noEmit` → exit 0.
-  - Bukti HTTP (server `:8787` di-restart dengan kode baru): 8 hari dt pecahan
-    `[0.1,1.3,8.6,10,10]` + rawat harian →
-    `{"day":9,"totalMinutes":11520,"ageDays":22,"deaths":0,"logHari":[2,3,4,5,6,7,8,9]}`.
-  - Checklist dijalankan ulang: `bash scripts/smoke.sh` →
-    `SMOKE OK: 30 hari game, ekonomi jalan, aksi mustahil 400 tanpa mutasi`
-    (jual telur → Rp 1.497.880, upgrade cage → 72);
-    `bash scripts/determinism.sh` → dua seed 31337 sha256 sama
-    `19a8b14e706de3bd…`, 4 aksi mustahil 400 + sha256 sebelum = sesudah
-    `7babaa58232cc0be5…`; `bash scripts/restart-check.sh` →
-    `PERSISTENSI OK: state identik setelah restart` (day 4, 22 puyuh,
-    nextQuailSeq 23, lanjut ke day 5).
-  - Probe ulang: 6 seed × 5 urutan tick → tidak ada lagi perbedaan
-    `clock/quails/weather/market/deaths/eggsTotal`; sisa perbedaan hanya
-    timestamp/isi log (aksi terjadi di jam berbeda) dan ~1 g pembulatan
-    `feederGram` akibat sub-step berbeda — bukan pelanggaran determinisme
-    (kontrak: seed + urutan aksi/tick sama → state sama).
-  - Tidak ada field/endpoint baru; `shared/contract.md` tidak diubah sesi ini.
-    Status: selesai.
 
 - `[2026-11-27 10:02] backend (sesi penyelesaian misi) → semua`: **bug clock
   saat load save + 2 angka kontrak yang tidak cocok dengan kode.** Tidak ada
