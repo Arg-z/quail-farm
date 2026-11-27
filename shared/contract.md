@@ -1,10 +1,12 @@
-# Contract v1.1 — API & State
+# Contract v1.2 — API & State
 
 Status: **dipakai** (Backend pemiliknya; Frontend baca, jangan ubah).
 Server: `api/` (Express + TS). Semua angka dalam satuan riil. Waktu game
 disimpan di server; client hanya mengirim aksi + `dt`.
 
 Perubahan dari draf v1: lihat bagian **Changelog** di bawah.
+v1.2 hanya menambah satu field (`nextQuailSeq`) dan menaikkan batas nominal
+aksi `feed`/`water`; bentuk response lain tidak berubah.
 
 ## Transport
 - Base: `http://localhost:8787/api` (Vite proxy `/api` → `:8787`).
@@ -38,8 +40,8 @@ Body: `{ "type": ActionType, "payload": {...} }` → `{ "state": GameState, "eve
 
 | type | payload | efek |
 |---|---|---|
-| `feed` | `{ grams }` 1..5000 | pindah pakan gudang → tempat pakan, dibatasi kapasitas |
-| `water` | `{ ml }` 1..5000 | pindah air gudang → tempat minum, dibatasi kapasitas |
+| `feed` | `{ grams }` 1..25000 | pindah pakan gudang → tempat pakan, dibatasi kapasitas |
+| `water` | `{ ml }` 1..25000 | pindah air gudang → tempat minum, dibatasi kapasitas |
 | `clean` | `{}` | buang semua kotoran dari nampan |
 | `collectEggs` | `{}` | telur kandang → egg tray, dibatasi kapasitas tray |
 | `sellEggs` | `{ count }` int ≥1 | jual dari tray, harga `market.eggPricePerKg` |
@@ -50,7 +52,12 @@ Body: `{ "type": ActionType, "payload": {...} }` → `{ "state": GameState, "eve
 | `cull` | `{ quailIds: string[] }` | keluarkan puyuh dari kandang |
 
 Aksi yang tidak mungkin (uang kurang, kapasitas penuh, stok habis, id salah)
-→ 400 + `{ "error" }`, state tidak berubah.
+→ 400 + `{ "error" }`, state **tidak berubah sama sekali** (aksi diterapkan atomik:
+validasi + commit, gagal = state lama utuh).
+
+Batas 25000 untuk `feed`/`water` = kapasitas tempat pakan/minum level 3, jadi
+"isi sampai penuh" selalu bisa dikirim dalam satu aksi; server tetap memotong
+ke sisa ruang yang tersedia.
 
 ### `POST /api/games/:id/tick`
 Body: `{ "seconds": 1.0 }` — client mengirim dt nyata (sudah dikali speed di
@@ -64,7 +71,7 @@ kesehatan. `seconds` ≤ 10; di atas itu 400 (anti time-travel).
 - **Pause dikerjakan client**: berhenti mengirim tick. `clock.paused` selalu
   `false` dan tidak dipakai server.
 
-## GameState (v1.1)
+## GameState (v1.2)
 ```ts
 type GameState = {
   id: string;                                     // 12 hex
@@ -82,11 +89,12 @@ type GameState = {
   manureKg: number;                               // di nampan
   eggsInCage: number; eggsInTray: number; eggTrayCapacity: number;
   cageCapacity: number;                           // maks ekor (36 × (level+1))
-  densityPerM2: number;                           // ekor / m² (stres jika > 50)
+  densityPerM2: number;                           // ekor / m² (produksi turun > 40)
   weather: { kind: 'cerah' | 'panas' | 'hujan'; tempC: number; humidity: number };
   market: { eggPricePerKg: number; feedPricePerKg: number; doqPrice: number;
             trend: 'naik' | 'turun' | 'stabil' };
   upgrades: { cage: number; feeder: number; drinker: number; eggTray: number };
+  nextQuailSeq: number;                           // nomor urut id puyuh berikutnya
   stats: { eggsToday: number; eggsTotal: number; deaths: number;
            feedUsedTodayGram: number; revenueToday: number };
   log: { day: number; hour: number; text: string; kind: 'info'|'warning'|'bad' }[];
@@ -122,6 +130,8 @@ type Event =
 | `drinkerMl` / kapasitas | 1.000 / 2.000 ml |
 | `eggsInTray` / kapasitas | 0 / 30 |
 | `upgrades` | semua 0 → `cageCapacity` 36 ekor (0,72 m² × 50 ekor/m²) |
+| `nextQuailSeq` | 21 (20 puyuh awal `q1`..`q20`) |
+| `nextQuailSeq` | 21 (puyuh awal `q1`..`q20`) |
 | `weather`, `market` hari 1 | di-roll dari seed (deterministik) |
 
 ## Kapasitas & harga upgrade
@@ -140,13 +150,25 @@ type Event =
   telur berhenti → risiko mati (risiko naik di bawah health 0,35).
 - Kotoran menumpuk (acuan 25 g/ekor) → amonia → `health` turun.
 - Layer (tier 2) menghasilkan 1 telur per ±26 jam pada kondisi ideal; telur
-  di kandang maksimum 50 butir (lebih dari itu tidak tertampung).
-- Kepadatan > 50 ekor/m² → stres, produksi turun.
+  di kandang maksimum 50 butir. Saat penuh, produksi **berhenti** (progress
+  ditahan di 1) sampai telur dipanen — tidak ada telur yang hilang diam-diam.
+- Kepadatan: `cageCapacity` = 50 ekor/m² (batas riset). Produksi mulai turun
+  di atas 40 ekor/m² (⚠️ ambang game), −2% per ekor/m², lantai 35% di 50.
+  Kematian di kandang padat dilaporkan dengan alasan `stres`.
 - Mortalitas dasar: 0,15%/hari (grower), 0,1%/hari (layer).
 - Ekonomi: telur 10 g/butir, harga 26.000–36.000/kg; pakan 11.000–12.000/kg;
   DOQ 2.500–4.500/ekor; air Rp 400/L ⚠️ (tidak ada di PARAMETER.md).
 
 ## Changelog
+- **v1.2 (2026-11-27, Backend)** — audit sim + hardening:
+  - `state.nextQuailSeq` (number, aditif): nomor urut id puyuh. Id puyuh baru
+    `q<n>-<hari>` memakai nomor ini, jadi tidak pernah bertabrakan setelah
+    cull/beli. Save v1.1 tetap bisa dimuat (field-nya diturunkan dari id yang ada).
+  - Batas `feed.grams` dan `water.ml` dinaikkan 5000 → **25000** (= kapasitas
+    maksimum level 3) supaya "isi sampai penuh" tidak ditolak 400.
+  - Aksi diterapkan **atomik**: aksi gagal tidak meninggalkan mutasi parsial.
+  - Telur di kandang penuh tidak lagi hilang: produksi berhenti sampai panen.
+  - Ambang stres kepadatan 40 ekor/m² (⚠️ game), penalti linear s/d 50.
 - **v1.1 (2026-11-27, Backend)** — implementasi:
   - tambah field `clock.totalMinutes`, `cageCapacity`, `densityPerM2`;
   - event `weather` memakai field `weather` (v1 punya `kind` dobel, tidak valid TS);
