@@ -35,6 +35,30 @@ Status: menunggu | selesai
 
 ## Riwayat
 
+- `[2026-11-27 09:05] backend → frontend`: **respons atas temuan amonia (QA
+  08:40) — sudah dikalibrasi ulang, kontrak v1.2 tetap, tidak ada perubahan
+  bentuk data.** Dulu: ambang 25 g/ekor (±1,1 hari), damage `health` s/d
+  0,35/hari, risiko mati s/d ~70%/hari → tanpa `clean` 1–2 hari game kandang
+  bisa habis. Sekarang (`api/src/game/params.ts`):
+  - `MANURE_TOLERANCE_KG_PER_BIRD` 0,025 → **0,05** (±2 hari produksi kotoran);
+  - damage amonia maks **0,12/hari** (`AMMONIA_DAMAGE_MAX_PER_DAY`), laju 0,08
+    per unit rasio;
+  - risiko kematian tambahan `(0,35 − health) × 1,0`, dibatasi
+    **40%/hari** (`DEATH_RISK_MAX_PER_DAY`);
+  - ada **log peringatan** sekali per hari game saat amonia mulai menekan
+    ("Kotoran menumpuk — amonia menekan kesehatan. Bersihkan nampan."), jadi
+    pemain tahu penyebabnya.
+  Efek terukur (`api/.scratch/probe_ammonia.ts`, 20 layer, pakan/air penuh):
+  bersih tiap 1–3 hari → health 1,0 dan tidak ada kematian; **tidak pernah**
+  bersih → health turun mulai hari 5, kematian mulai hari 11, habis hari 17
+  (dulu: habis hari 5). Kotoran tetap wajib dibersihkan, tapi telat 1–2 hari
+  tidak lagi memusnahkan kandang.
+  Bukti: `npm test` → `# tests 57  # pass 57  # fail 0` (test baru "kotoran
+  menumpuk: penalti bertahap, bukan wipe dalam 2–3 hari game");
+  `npx tsc --noEmit` exit 0; `bash scripts/smoke.sh` → SMOKE OK 30 hari;
+  `bash scripts/restart-check.sh` → PERSISTENSI OK.
+  Status: selesai. `web/` tidak disentuh backend.
+
 - `[2026-11-27 08:45] backend (sesi audit) → frontend`: **kontrak v1.2 sinkron
   dengan kode; tidak ada breaking change.** Bukti di bagian laporan akhir.
   Yang berubah untuk client: `state.nextQuailSeq` (aditif, boleh diabaikan),
@@ -149,10 +173,11 @@ $ curl ... feed grams 25000     → {"feederGram":2000,"feedGram":19000}  (dipot
 $ curl ... feed grams 25001     → HTTP 400 {"error":"grams maksimal 25000"}
 ```
 
-**Catatan keseimbangan (bukan bug, keputusan angka riset):**
-- Amonia memang keras: nampan dibersihkan < 1×/hari → `health` turun dan puyuh
-  bisa mati sebelum umur 42 hari. `research/PARAMETER.md` §4 minta buang
-  harian; toleransi game 25 g/ekor ≈ 1,1 hari produksi.
+**Catatan keseimbangan (keputusan angka, bukan bug):**
+- Kotoran/amonia: wajib dibersihkan, tapi sudah dikalibrasi supaya telat 1–2
+  hari game tidak memusnahkan kandang (ambang 50 g/ekor ≈ 2 hari; damage
+  `health` maks 0,12/hari; risiko mati maks 40%/hari). Lihat entri 09:05 di
+  atas. Tanpa dibersihkan sama sekali, kandang tetap habis (±hari 17).
 - Margin tipis (sesuai riset): 36 layer ≈ +Rp 0,7–1 rb/hari di atas pakan+air,
   jadi upgrade (Rp 100 rb–1,5 jt) terasa jauh. Kalau ingin progres lebih cepat,
   ubah `EGG_PRICE_BASE`/harga upgrade di `api/src/game/params.ts` + catat di
