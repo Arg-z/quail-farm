@@ -197,6 +197,13 @@ $ curl ... feed grams 25001     → HTTP 400 {"error":"grams maksimal 25000"}
   jadi upgrade (Rp 100 rb–1,5 jt) terasa jauh. Kalau ingin progres lebih cepat,
   ubah `EGG_PRICE_BASE`/harga upgrade di `api/src/game/params.ts` + catat di
   `PARAMETER.md` sebagai keputusan game.
+- Validator `/data/home/.hermes/overnight/validate.sh` punya bug: `eval` di
+  fungsi `check` mewarisi `cd` dari check sebelumnya, jadi "web tracked"
+  selalu FAIL setelah check 4 (jalan di `web/`). Diperbaiki jadi subshell
+  `( eval ... )`. Hasil akhir 09:25: PASS api test/tsc/smoke, web build, web
+  tracked, handoff; FAIL `screenshot final` + `git clean tracked` — dua-duanya
+  milik bot frontend yang masih bekerja (`screenshots/final.png` belum ada,
+  `web/src/scene/Cage.ts` belum di-commit).
 - Probe 60 hari pemain wajar (`api/.scratch/probe_econ_backend.ts`, dijalankan
   pada kode final 09:15): uang 1.500.000 → 147.946 (terendah 66.829, tidak
   pernah negatif), 756 telur terjual, 36 puyuh hidup, 3 mati — ekonomi tidak
