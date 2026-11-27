@@ -47,11 +47,37 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let connecting = false;
 let hadOnline = false;
 let offlineNotified = false;
+// Satu tick yang telat (halaman sempat stall) tidak boleh langsung memunculkan
+// banner "server offline". Beri tenggang 5 detik; kalau tetap putus baru tampil.
+let offlineTimer: number | null = null;
+
+function clearOfflineTimer() {
+  if (offlineTimer !== null) {
+    clearTimeout(offlineTimer);
+    offlineTimer = null;
+  }
+}
+
+/** Tampilkan status putus; kalau masih punya state server, tunggu 5 detik dulu. */
+function markOffline(demo: boolean) {
+  if (demo) {
+    clearOfflineTimer();
+    hud.setStatus('offline', api.version, true);
+    return;
+  }
+  if (offlineTimer !== null) return;
+  offlineTimer = window.setTimeout(() => {
+    offlineTimer = null;
+    if (api.status === 'offline') hud.setStatus('offline', api.version, false);
+  }, 5000);
+}
 
 async function connect(attempts = 3): Promise<boolean> {
   if (connecting) return mode === 'online';
   connecting = true;
-  hud.setStatus('connecting', api.version);
+  // Saat sudah online, percobaan sambung ulang di latar belakang tidak perlu
+  // menutup layar dengan banner "Menyambung ke server".
+  if (mode !== 'online') hud.setStatus('connecting', api.version);
   let lastErr: unknown = null;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -103,7 +129,7 @@ async function connect(attempts = 3): Promise<boolean> {
     applyVisual(state);
     hud.render(state);
   }
-  hud.setStatus('offline', api.version, mode !== 'online');
+  markOffline(mode !== 'online');
   if (!offlineNotified) {
     offlineNotified = true;
     hud.toast('Server offline — mencoba lagi…', 'bad');
@@ -114,7 +140,16 @@ async function connect(attempts = 3): Promise<boolean> {
 
 api.onStatusChange((s) => {
   if (connecting) return; // status antara saat connect() jangan kedip di layar
-  hud.setStatus(s, api.version, mode !== 'online');
+  if (s === 'online') {
+    clearOfflineTimer();
+    hud.setStatus('online', api.version);
+    return;
+  }
+  if (s === 'offline') {
+    markOffline(mode !== 'online');
+    return;
+  }
+  if (mode !== 'online') hud.setStatus(s, api.version, true);
 });
 
 // Selama server mati, coba lagi tiap 5 detik tanpa membuat game baru.

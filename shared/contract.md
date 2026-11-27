@@ -44,10 +44,10 @@ Body: `{ "type": ActionType, "payload": {...} }` → `{ "state": GameState, "eve
 | `water` | `{ ml }` 1..25000 | pindah air gudang → tempat minum, dibatasi kapasitas |
 | `clean` | `{}` | buang semua kotoran dari nampan |
 | `collectEggs` | `{}` | telur kandang → egg tray, dibatasi kapasitas tray |
-| `sellEggs` | `{ count }` int ≥1 | jual dari tray, harga `market.eggPricePerKg` |
-| `buyFeed` | `{ kg }` | beli pakan, potong uang `kg × feedPricePerKg` |
-| `buyWater` | `{ liters }` | beli air, potong uang `liters × Rp 400` ⚠️ |
-| `buyQuail` | `{ count }` int ≥1 | beli DOQ umur 14 hari, dibatasi `cageCapacity` |
+| `sellEggs` | `{ count }` int ≥1, ≤ isi tray | jual dari tray, harga `market.eggPricePerKg` |
+| `buyFeed` | `{ kg }` 0,1..500 | beli pakan, potong uang `kg × feedPricePerKg` |
+| `buyWater` | `{ liters }` 0,1..500 | beli air, potong uang `liters × Rp 400` ⚠️ |
+| `buyQuail` | `{ count }` int 1..200, ≤ sisa `cageCapacity` | beli DOQ umur 14 hari |
 | `upgrade` | `{ target: "cage"\|"feeder"\|"drinker"\|"eggTray" }` | naik 1 level (maks 3) |
 | `cull` | `{ quailIds: string[] }` | keluarkan puyuh dari kandang |
 

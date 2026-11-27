@@ -143,9 +143,11 @@ export function syncClock(state: GameState): void {
  * - field turunan (kapasitas, kepadatan) dihitung ulang dari level upgrade.
  */
 export function normalizeState(state: GameState): void {
-  if (Array.isArray(state.quails) && state.quails.some((q) => q.alive === false)) {
+  if (!Array.isArray(state.quails)) state.quails = [];
+  if (state.quails.some((q) => q.alive === false)) {
     state.quails = state.quails.filter((q) => q.alive !== false);
   }
+  if (!Array.isArray(state.log)) state.log = [];
   if (!state.clock || typeof state.clock !== 'object') {
     state.clock = { day: 1, hour: 0, minute: 0, totalMinutes: 0, paused: false };
   }
@@ -154,6 +156,28 @@ export function normalizeState(state: GameState): void {
   }
   syncClock(state);
   state.clock.paused = false;
+  // Level upgrade adalah indeks array kapasitas (`FEEDER_CAPACITY_G[level]`).
+  // Save yang level-nya di luar 0..3 (edit tangan / versi lain) dulu membuat
+  // kapasitas `undefined` → aksi `feed` menghitung NaN dan save jadi rusak
+  // permanen. Klem ke rentang yang sah.
+  if (!state.upgrades || typeof state.upgrades !== 'object') {
+    state.upgrades = { cage: 0, feeder: 0, drinker: 0, eggTray: 0 };
+  }
+  for (const key of ['cage', 'feeder', 'drinker', 'eggTray'] as const) {
+    const level = state.upgrades[key];
+    state.upgrades[key] = Number.isInteger(level) ? Math.min(P.MAX_UPGRADE_LEVEL, Math.max(0, level)) : 0;
+  }
+  // Statistik harian dipakai dengan `+=`; field hilang/NaN akan menyebar ke
+  // seluruh state lewat JSON (`null`). Kembalikan ke 0 kalau tidak valid.
+  const stats = state.stats ?? ({} as GameState['stats']);
+  const num = (v: unknown): number => (Number.isFinite(v) ? (v as number) : 0);
+  state.stats = {
+    eggsToday: num(stats.eggsToday),
+    eggsTotal: num(stats.eggsTotal),
+    deaths: num(stats.deaths),
+    feedUsedTodayGram: num(stats.feedUsedTodayGram),
+    revenueToday: num(stats.revenueToday),
+  };
   let maxSeq = 0;
   for (const q of state.quails) {
     const m = /^q(\d+)/.exec(q.id);

@@ -67,7 +67,7 @@ export type Event =
   | { kind: 'egg'; quailId: string; count: number }
   | { kind: 'death'; quailId: string; reason: 'sakit' | 'kelaparan' | 'haus' | 'stres' }
   | { kind: 'market'; eggPricePerKg: number }
-  | { kind: 'weather'; weather: string }
+  | { kind: 'weather'; weather: WeatherKind }
   | { kind: 'message'; text: string };
 
 export type ActionType =
