@@ -16,6 +16,8 @@ type Bird = {
   timer: number;
   peckPhase: number;
   hop: number;
+  vy: number; // kecepatan vertikal lompatan (flap/lay), 0 = menapak
+  phase: number; // fase langkah kaki saat jalan
   colorIndex: number;
   index: number;
 };
@@ -24,13 +26,15 @@ const BODY_COLORS = ['#c9a271', '#b18757', '#dcc199', '#96703f', '#e6d7bb', '#c0
 
 export type QuailPick = { id: string; index: number; distance: number };
 
-/** Kawanan puyuh: 4 InstancedMesh (badan, kepala, paruh, ekor). */
+/** Kawanan puyuh: 6 InstancedMesh (badan, kepala, paruh, ekor, 2 kaki). */
 export class Quails {
   group = new THREE.Group();
   private body: THREE.InstancedMesh;
   private head: THREE.InstancedMesh;
   private beak: THREE.InstancedMesh;
   private tail: THREE.InstancedMesh;
+  private legL: THREE.InstancedMesh;
+  private legR: THREE.InstancedMesh;
   private birds: Bird[] = [];
   private byIndex: string[] = [];
 
@@ -75,7 +79,20 @@ export class Quails {
     this.tail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.tail.count = 0;
 
-    this.group.add(this.body, this.head, this.beak, this.tail);
+    // kaki: silinder tipis, panjang diatur lewat skala Y per burung
+    const legGeo = new THREE.CylinderGeometry(0.006, 0.005, 1, 5);
+    const legMat = std('#d9a25f', { roughness: 0.8 });
+    const mkLeg = () => {
+      const leg = new THREE.InstancedMesh(legGeo, legMat, max);
+      leg.castShadow = true;
+      leg.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      leg.count = 0;
+      return leg;
+    };
+    this.legL = mkLeg();
+    this.legR = mkLeg();
+
+    this.group.add(this.body, this.head, this.beak, this.tail, this.legL, this.legR);
     // instanceColor hanya untuk badan & kepala
     this.body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.head.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
@@ -110,6 +127,8 @@ export class Quails {
           timer: this.hash(q.id, 6) * 2,
           peckPhase: 0,
           hop: 0,
+          vy: 0,
+          phase: this.hash(q.id, 8) * Math.PI * 2,
           colorIndex: Math.floor(this.hash(q.id, 7) * pool) % pool,
           index: i,
         });
@@ -122,6 +141,8 @@ export class Quails {
     this.head.count = n;
     this.beak.count = n;
     this.tail.count = n;
+    this.legL.count = n;
+    this.legR.count = n;
     for (const b of next) {
       const c = new THREE.Color(BODY_COLORS[b.colorIndex]);
       this.body.setColorAt(b.index, c);
@@ -133,21 +154,21 @@ export class Quails {
     this.writeMatrices(0);
   }
 
-  /** Dipicu event 'egg' dari server: puyuh jongkok sebentar. */
+  /** Dipicu event 'egg' dari server: puyuh jongkok sambil lompat kecil. */
   celebrateLay(quailId: string) {
     const b = this.birds.find((x) => x.id === quailId);
     if (!b) return;
     b.mode = 'lay';
-    b.timer = 0.8;
-    b.hop = 0.02;
+    b.timer = 0.9;
+    b.vy = 0.22;
   }
 
   alert(id?: string) {
     const list = id ? this.birds.filter((b) => b.id === id) : this.birds;
     for (const b of list) {
       b.mode = 'flap';
-      b.timer = 0.7;
-      b.hop = 0.06;
+      b.timer = 0.8;
+      b.vy = 0.5 + Math.random() * 0.15;
     }
   }
 
@@ -182,6 +203,9 @@ export class Quails {
           d.normalize();
           b.pos.addScaledVector(d, b.speed * dt);
           b.targetYaw = Math.atan2(d.x, d.z);
+          // fase langkah mengikuti kecepatan, bukan waktu, supaya kaki tidak
+          // "skating" saat burung lambat
+          b.phase += dt * (8 + b.speed * 30);
         }
       }
       if (b.mode === 'peck') {
@@ -190,7 +214,13 @@ export class Quails {
         b.peckPhase *= 1 - Math.min(1, dt * 8);
       }
       if (b.mode === 'lay' || b.mode === 'flap') {
-        b.hop = Math.max(0, b.hop - dt * 0.08);
+        // lompatan kecil: fisika vertikal sederhana, naik lalu mendarat
+        b.vy -= 3.4 * dt;
+        b.hop += b.vy * dt;
+        if (b.hop <= 0) {
+          b.hop = 0;
+          b.vy = 0;
+        }
       }
 
       // putar pelan ke arah hadap
@@ -264,7 +294,7 @@ export class Quails {
     } else if (r < 0.9) {
       b.mode = 'flap';
       b.timer = 0.5 + Math.random() * 0.6;
-      b.hop = 0.05 + Math.random() * 0.04;
+      b.vy = 0.45 + Math.random() * 0.15;
     } else {
       b.mode = 'idle';
       b.timer = 0.8 + Math.random() * 2.2;
@@ -275,37 +305,67 @@ export class Quails {
     const t = performance.now() / 1000;
     for (const b of this.birds) {
       const yFloor = this.floorY - b.pos.z * this.tilt;
-      const bob = b.mode === 'walk' ? Math.abs(Math.sin(t * 14 + b.index)) * 0.004 : 0;
+      const s = b.size;
+      const isWalk = b.mode === 'walk';
+      const bob = isWalk ? Math.abs(Math.sin(b.phase)) * 0.007 : 0;
       const breath = b.mode === 'idle' || b.mode === 'sleep' ? Math.sin(t * 2.2 + b.index) * 0.004 : 0;
       const y = yFloor + bob + breath + b.hop;
-      const s = b.size;
+      const cos = Math.cos(b.yaw);
+      const sin = Math.sin(b.yaw);
 
-      // badan: lonjong, agak miring saat mode tertentu
-      this.e.set(0, b.yaw, 0);
-      this.q.setFromEuler(this.e);
+      // kaki: menapak di lantai (tidak ikut bob), melangkah bergantian saat
+      // jalan, tersedot masuk badan saat tidur. Lateral = tegak lurus hadap.
+      const legLen = (b.mode === 'sleep' ? 0.008 : 0.05) * s;
+      const side = 0.02 * s;
+      for (const [mesh, sign] of [
+        [this.legL, 1],
+        [this.legR, -1],
+      ] as const) {
+        const ph = b.phase + (sign > 0 ? 0 : Math.PI);
+        const off = isWalk ? Math.sin(ph) * 0.02 * s : 0;
+        const footY = yFloor + (isWalk ? Math.max(0, Math.sin(ph)) * 0.012 * s : 0);
+        this.qTmp.setFromEuler(this.e.set(0, b.yaw, 0));
+        this.s.set(s, legLen, s);
+        this.m.compose(
+          this.v.set(b.pos.x + cos * side * sign + sin * off, footY + legLen / 2, b.pos.z - sin * side * sign + cos * off),
+          this.qTmp,
+          this.s
+        );
+        mesh.setMatrixAt(b.index, this.m);
+      }
+
+      // badan: lonjong. Pitch/roll dihitung di frame lokal burung (yaw dulu,
+      // lalu pitch/roll) supaya arah senget tidak bergantung arah hadap.
+      const bodyLift = (b.mode === 'sleep' ? 0.06 : 0.088) * s;
+      const roll = isWalk ? Math.sin(b.phase) * 0.05 : 0;
+      const peckP = (Math.sin(b.peckPhase) + 1) / 2;
+      const pitch = b.mode === 'peck' ? peckP * 0.12 : 0;
       const squash = b.mode === 'flap' ? 1 + Math.sin(t * 30) * 0.06 : 1;
-      this.s.set(0.082 * s * squash, 0.072 * s, 0.105 * s);
-      this.m.compose(this.v.set(b.pos.x, y + 0.062 * s, b.pos.z), this.q, this.s);
+      const squashY = b.mode === 'lay' ? 0.85 : 1;
+      this.q.setFromEuler(this.e.set(0, b.yaw, 0));
+      this.qTmp.setFromEuler(this.e.set(pitch, 0, roll));
+      this.q.multiply(this.qTmp);
+      this.s.set(0.082 * s * squash, 0.072 * s * squashY, 0.105 * s * squash);
+      this.m.compose(this.v.set(b.pos.x, y + bodyLift, b.pos.z), this.q, this.s);
       this.body.setMatrixAt(b.index, this.m);
 
-      // kepala: turun saat peck / tidur. Kepala harus keluar dari badan
-      // (setengah panjang badan 0,105 s) supaya puyuh tidak terlihat seperti
-      // gumpalan cokelat tanpa leher.
-      let headY = 0.125 * s;
+      // kepala: turun saat peck / tidur, didorong maju-mundur mengikuti
+      // langkah. Kepala harus keluar dari badan (setengah panjang badan
+      // 0,105 s) supaya puyuh tidak terlihat seperti gumpalan cokelat.
+      let headY = 0.151 * s;
       let headZ = 0.108 * s;
       if (b.mode === 'peck') {
-        const p = (Math.sin(b.peckPhase) + 1) / 2;
-        headY -= 0.06 * s * p;
-        headZ += 0.035 * s * p;
+        headY -= 0.06 * s * peckP;
+        headZ += 0.035 * s * peckP;
       } else if (b.mode === 'sleep') {
-        headY -= 0.018 * s;
+        headY -= 0.02 * s;
         headZ -= 0.012 * s;
+      } else if (isWalk) {
+        headZ += Math.abs(Math.sin(b.phase)) * 0.014 * s;
       }
       const shake = b.mode === 'shake' ? Math.sin(t * 34 + b.index) * 0.22 : 0;
       this.qTmp.setFromEuler(this.e.set(0, b.yaw + shake, 0));
       this.s.set(0.048 * s, 0.05 * s, 0.052 * s);
-      const cos = Math.cos(b.yaw);
-      const sin = Math.sin(b.yaw);
       const hx = b.pos.x + sin * headZ;
       const hz = b.pos.z + cos * headZ;
       this.m.compose(this.v.set(hx, y + headY, hz), this.qTmp, this.s);
@@ -320,13 +380,15 @@ export class Quails {
       this.e.set(-0.5, b.yaw, 0);
       this.qTmp.setFromEuler(this.e);
       this.s.set(0.8 * s, 0.8 * s, 0.8 * s);
-      this.m.compose(this.v.set(b.pos.x - sin * 0.1 * s, y + 0.085 * s, b.pos.z - cos * 0.1 * s), this.qTmp, this.s);
+      this.m.compose(this.v.set(b.pos.x - sin * 0.1 * s, y + 0.111 * s, b.pos.z - cos * 0.1 * s), this.qTmp, this.s);
       this.tail.setMatrixAt(b.index, this.m);
     }
     this.body.instanceMatrix.needsUpdate = true;
     this.head.instanceMatrix.needsUpdate = true;
     this.beak.instanceMatrix.needsUpdate = true;
     this.tail.instanceMatrix.needsUpdate = true;
+    this.legL.instanceMatrix.needsUpdate = true;
+    this.legR.instanceMatrix.needsUpdate = true;
   }
 
   /** Posisi dunia puyuh (untuk kartu info yang mengikuti burung). */

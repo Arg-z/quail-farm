@@ -2,6 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { Cage } from './scene/Cage';
 import { Eggs } from './scene/Eggs';
+import { Particles, type BurstKind } from './scene/Particles';
 import { Quails } from './scene/Quails';
 import { World } from './scene/World';
 import { Hud, type Speed } from './ui/Hud';
@@ -21,6 +22,8 @@ const quails = new Quails();
 world.scene.add(quails.group);
 const eggs = new Eggs();
 world.scene.add(eggs.group);
+const particles = new Particles();
+world.scene.add(particles.group);
 
 const api = new Api();
 const sfx = new Sfx();
@@ -35,6 +38,9 @@ let prevEggPrice = state.market.eggPricePerKg;
 // menimpa state yang lebih baru dari aksi.
 let reqSeq = 0;
 let appliedSeq = 0;
+// Posisi terakhir puyuh yang hilang dari state: applyVisual menangkapnya
+// sebelum sync menghapus burungnya, dipakai partikel kematian.
+const deathPositions = new Map<string, THREE.Vector3>();
 
 const hud = new Hud(hudRoot, { onAction: (a) => void act(a), onSpeed: (s) => setSpeed(s) });
 
@@ -208,6 +214,13 @@ function aliveSignature(st: GameState) {
 function applyVisual(st: GameState) {
   const sig = aliveSignature(st);
   if (sig !== aliveSig) {
+    const stillAlive = new Set(st.quails.filter((q) => q.alive).map((q) => q.id));
+    for (const id of aliveSig ? aliveSig.split(',') : []) {
+      if (id && !stillAlive.has(id)) {
+        const p = quails.posOf(id);
+        if (p) deathPositions.set(id, p);
+      }
+    }
     aliveSig = sig;
     quails.sync(st.quails);
   }
@@ -220,6 +233,11 @@ function applyVisual(st: GameState) {
   quails.setNight(st.clock.hour);
 }
 
+/** Pancarkan partikel di titik p; p bisa kosong kalau puyuh sudah tidak digambar. */
+function burstAt(p: THREE.Vector3 | null | undefined, kind: BurstKind) {
+  if (p) particles.burst(kind, p);
+}
+
 function handleEvents(events: GameEvent[]) {
   if (!events.length) return;
   let eggCount = 0;
@@ -229,9 +247,11 @@ function handleEvents(events: GameEvent[]) {
       case 'egg':
         eggCount += ev.count;
         quails.celebrateLay(ev.quailId);
+        burstAt(quails.posOf(ev.quailId), 'egg');
         break;
       case 'death':
         deaths[ev.reason] = (deaths[ev.reason] ?? 0) + 1;
+        burstAt(deathPositions.get(ev.quailId) ?? quails.posOf(ev.quailId), 'puff');
         break;
       case 'weather':
         hud.toast(`Cuaca berubah: ${WEATHER_TEXT[ev.weather] ?? ev.weather}`);
@@ -268,30 +288,36 @@ function reactToAction(a: Action) {
   switch (a.type) {
     case 'feed':
       sfx.feed();
+      particles.burst('feed', cage.anchorWorld('feeder'));
       hud.toast('Pakan diisi ke tempat pakan', 'good');
       break;
     case 'water':
       sfx.water();
+      particles.burst('water', cage.anchorWorld('drinker'));
       hud.toast('Air minum diisi', 'good');
       break;
     case 'clean':
       sfx.ok();
+      particles.burst('dust', cage.anchorWorld('manureTray'));
       cage.openDoor(true);
       setTimeout(() => cage.openDoor(false), 1400);
       hud.toast('Nampan kotoran dibersihkan', 'good');
       break;
     case 'collectEggs':
       sfx.ok();
+      particles.burst('egg', cage.anchorWorld('eggTray'));
       hud.toast('Telur dipindah ke egg tray', 'good');
       break;
     case 'sellEggs':
       sfx.coin();
+      particles.burst('spark', cage.anchorWorld('eggTray'));
       break;
     case 'buyFeed':
       sfx.coin();
       break;
     case 'buyQuail': {
       sfx.coin();
+      particles.burst('spark', cage.anchorWorld('door'));
       const n = Number((a.payload as { count?: number } | undefined)?.count ?? 0);
       hud.toast(`${n} DOQ baru masuk kandang`, 'good');
       break;
@@ -504,6 +530,7 @@ function frame(now: number) {
 
   cage.update(dtAnim);
   quails.update(dtAnim);
+  particles.update(dtAnim);
   world.update(dtAnim);
   world.render();
 

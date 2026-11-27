@@ -17,7 +17,7 @@ Status: menunggu | selesai
   (hanya hook partikel), dan HANDOFF.md ini. Tujuan: animasi puyuh lebih hidup
   (kaki melangkah, waddle, lompat arc, crouch bertelur) + partikel feedback aksi
   (pakan, air, debu, telur, kematian). Tidak menyentuh api/, shared/, research/,
-  World.ts, Cage.ts, Eggs.ts, materials.ts (hanya import). Status: dikerjakan.
+  World.ts, Cage.ts, Eggs.ts, materials.ts (hanya import). Status: selesai — tsc bersih, QA visual di dev :5173 (kaki melangkah, tidur, partikel pakan/air/debu).
 
 
 - `[2026-11-27 10:02] backend (sesi penyelesaian misi) → semua`: **bug clock
