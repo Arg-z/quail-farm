@@ -576,6 +576,19 @@ window.addEventListener('keydown', (e) => {
   cage,
 };
 
+// Reset sekali klik: /?reset=1 menghapus id game tersimpan lalu menyambung
+// sebagai game baru. Parameter dibuang supaya reload berikutnya normal.
+try {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('reset') === '1') {
+    localStorage.removeItem('quailFarm.gameId');
+    url.searchParams.delete('reset');
+    history.replaceState({}, '', url.pathname + url.search + url.hash);
+  }
+} catch {
+  // localStorage bisa diblokir; connect() tetap menangani game lama.
+}
+
 applyVisual(state);
 hud.render(state);
 requestAnimationFrame(frame);
