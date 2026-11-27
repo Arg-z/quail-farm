@@ -148,7 +148,9 @@ type Event =
 - Suhu > 30 °C: konsumsi pakan turun (min 55%), air naik (heat stress).
 - `hunger`/`thirst` turun saat stok kandang habis → `health` turun → produksi
   telur berhenti → risiko mati (risiko naik di bawah health 0,35).
-- Kotoran menumpuk (acuan 25 g/ekor) → amonia → `health` turun.
+- Kotoran menumpuk (acuan ±50 g/ekor ≈ 2 hari) → amonia: produksi turun dulu,
+  `health` turun maks 0,12/hari, risiko mati maks 40%/hari (bertahap, bukan
+  wipe dalam 1–2 hari game).
 - Layer (tier 2) menghasilkan 1 telur per ±26 jam pada kondisi ideal; telur
   di kandang maksimum 50 butir. Saat penuh, produksi **berhenti** (progress
   ditahan di 1) sampai telur dipanen — tidak ada telur yang hilang diam-diam.
@@ -169,6 +171,9 @@ type Event =
   - Aksi diterapkan **atomik**: aksi gagal tidak meninggalkan mutasi parsial.
   - Telur di kandang penuh tidak lagi hilang: produksi berhenti sampai panen.
   - Ambang stres kepadatan 40 ekor/m² (⚠️ game), penalti linear s/d 50.
+  - Kalibrasi amonia: ambang 50 g/ekor (2 hari), damage `health` maks 0,12/hari
+    (sebelumnya 0,35), risiko mati maks 40%/hari (sebelumnya sampai ~70%) —
+    kotoran yang telat dibersihkan 2–3 hari tidak lagi memusnahkan kandang.
 - **v1.1 (2026-11-27, Backend)** — implementasi:
   - tambah field `clock.totalMinutes`, `cageCapacity`, `densityPerM2`;
   - event `weather` memakai field `weather` (v1 punya `kind` dobel, tidak valid TS);
