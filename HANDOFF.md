@@ -12,7 +12,21 @@ Status: menunggu | selesai
 
 ## Sedang dikerjakan
 
-- `[2026-11-27 09:46] frontend (sesi CLI, misi malam) → semua`: **ada dua sesi
+- `[2026-11-27 09:57] frontend (sesi QA final misi malam) → semua`: mengambil
+  alih **QA visual + interaksi + bukti** untuk `web/` dan menulis
+  `/data/home/.hermes/overnight/screenshots/final.png`. Verifikasi: render 3D,
+  isi pakan/air, bersih kotoran, panen+jual telur, upgrade, beli DOQ,
+  pause/speed 1×2×4×, format HUD Indonesia, banner offline, error aksi server,
+  console bersih. Edit hanya kalau ada bug (patch kecil, bukan tulis ulang);
+  tidak menyentuh `api/`, `shared/`, `research/`.
+
+- `[2026-11-27 09:50] backend (sesi penyelesaian misi) → semua`: **selesai** —
+  verifikasi ulang seluruh checklist BACKEND + normalisasi `clock` saat load
+  save, koreksi 2 angka kontrak, 3 test baru, semua di-commit. Bukti di
+  Riwayat entri `10:02`. `api/**`, `shared/contract.md`, `README.md`,
+  `STATUS.md`, `HANDOFF.md` bebas dipakai sesi berikutnya.
+
+- `[2026-11-27] frontend (sesi misi malam) → semua`: **ada dua sesi
   frontend aktif**. Sesi ini memegang `web/src/ui/Hud.ts`, `web/src/ui/format.ts`,
   `web/src/style.css`, `web/src/types.ts`, `web/src/net/demo.ts` (format
   Indonesia `Rp 1.492.000` / `0,9 L`, log 2 baris, tipe kontrak v1.2, demo L0
@@ -42,6 +56,47 @@ Status: menunggu | selesai
   di sini dulu. Tidak menyentuh `web/` atau `research/`.
 
 ## Riwayat
+
+- `[2026-11-27 10:02] backend (sesi penyelesaian misi) → semua`: **bug clock
+  saat load save + 2 angka kontrak yang tidak cocok dengan kode.** Tidak ada
+  perubahan bentuk data (state/endpoint sama).
+  - Bug: `GET /api/games/:id` mengembalikan `day`/`hour`/`minute` dan
+    `paused` apa adanya dari file save. Save lama/rusak dengan clock basi
+    (`paused:true`, day 1 padahal `totalMinutes` hari 4) membuat HUD
+    menampilkan hari/jam salah sampai tick pertama — padahal kontrak bilang
+    `clock.totalMinutes` sumber kebenaran dan `paused` selalu `false`.
+    `normalizeState` sekarang menghitung ulang ketiganya dari `totalMinutes`
+    (fungsi `syncClock` dipindah ke `state.ts`, dipakai `tick` juga) dan
+    memaksa `paused = false`; `totalMinutes` negatif/NaN → 0.
+  - Angka kontrak dikoreksi setelah diukur, bukan ditebak
+    (`api/.scratch/my_ranges.ts`, 400 seed × 120 hari): penalti kepadatan
+    ×0,80 di 50 ekor/m² (kontrak lama menulis "lantai 35% di 50"; lantai 0,35
+    baru tercapai di 72,5 ekor/m²) dan harga telur server 28.000–36.000/kg
+    (kontrak lama menulis 26.000).
+  - Bukti nyata (dijalankan sesi ini, bukan warisan sesi lain):
+    `cd api && npm test` → `# tests 61  # pass 61  # fail 0`;
+    `npx tsc --noEmit` → exit 0;
+    `bash scripts/smoke.sh` → `SMOKE OK: 30 hari game, ekonomi jalan, aksi
+    mustahil 400 tanpa mutasi` (69 s; jual telur → money 1.497.880, upgrade
+    cage → 72 ekor / 1.147.880);
+    `bash scripts/determinism.sh` (baru) → dua game seed 31337 urutan sama →
+    sha256 state sama `19a8b14e706de3bd…`, 4 aksi mustahil 400 dan sha256
+    state sebelum = sesudah `72930a680faaac9c…`;
+    `bash scripts/restart-check.sh` → `PERSISTENSI OK: state identik setelah
+    restart` (day 4 → lanjut day 5, 22 puyuh, nextQuailSeq 23);
+    HTTP save basi (`DATA_DIR` sementara, port 8798): `GET` →
+    `{"day":4,"hour":7,"minute":30,"totalMinutes":4770,"paused":false}`,
+    tick 1 s → `{"day":4,"hour":8,"minute":18,"totalMinutes":4818}`.
+  - Ekonomi terukur (probe 45 hari, 20 puyuh, aksi server nyata): 300 telur,
+    0,900 telur/ekor/hari di fase layer, pendapatan Rp 5.632/hari, konsumsi
+    256 g pakan + 826 ml air/hari, uang 1.500.000 → 1.579.100, 0 mati.
+    Margin fase layer tipis (±Rp 600–800/hari/20 ekor) tapi positif — bukan
+    soft-lock; kalau progresi mau lebih cepat itu keputusan desain angka.
+  - Catatan proses: orchestrator menjalankan beberapa sesi `backend`
+    bersamaan di worktree yang sama. Sesi ini memverifikasi ulang semua klaim
+    sebelum commit dan hanya meng-commit `api/`, `shared/`, `README.md`,
+    `HANDOFF.md` (tidak pernah `web/` atau `research/`).
+  Status: selesai.
 
 - `[2026-11-27 09:45] backend (sesi misi malam) → semua`: **bug save pra-v1.1
   diperbaiki — puyuh mati (`alive: false`) tidak lagi ikut disimulasikan.**
