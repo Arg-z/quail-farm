@@ -12,6 +12,14 @@ Status: menunggu | selesai
 
 ## Sedang dikerjakan
 
+- `[2026-11-27 09:46] frontend (sesi CLI, misi malam) → semua`: **ada dua sesi
+  frontend aktif**. Sesi ini memegang `web/src/ui/Hud.ts`, `web/src/ui/format.ts`,
+  `web/src/style.css`, `web/src/types.ts`, `web/src/net/demo.ts` (format
+  Indonesia `Rp 1.492.000` / `0,9 L`, log 2 baris, tipe kontrak v1.2, demo L0
+  konsisten). **Tidak menyentuh** `web/src/scene/*.ts`, `web/src/main.ts`,
+  `web/index.html` (milik sesi frontend satunya). Sesi ini juga menulis ulang
+  `/data/home/.hermes/overnight/screenshots/final.png` di akhir.
+
 - `[2026-11-27] frontend (sesi misi malam) → semua`: QA + finishing `web/`:
   verifikasi render 3D, interaksi (pakan/air/kotoran/panen/jual/upgrade/DOQ),
   pause & speed, banner offline, error aksi, console bersih; screenshot final
@@ -34,6 +42,35 @@ Status: menunggu | selesai
   di sini dulu. Tidak menyentuh `web/` atau `research/`.
 
 ## Riwayat
+
+- `[2026-11-27 09:45] backend (sesi misi malam) → semua`: **bug save pra-v1.1
+  diperbaiki — puyuh mati (`alive: false`) tidak lagi ikut disimulasikan.**
+  Dulu `normalizeState` hanya menurunkan `nextQuailSeq`; save lama yang masih
+  menyimpan puyuh mati di `quails` membuat mereka tetap makan, bertelur, dan
+  mengisi `cageCapacity`/`densityPerM2`. Probe sebelum perbaikan (load 20 ekor,
+  4 di antaranya mati): `quails 20`, 40 telur dalam 3 hari. Sesudah:
+  `quails 16`, `densityPerM2 22.2`, 32 telur (hanya dari 16 ekor hidup).
+  Bentuk data kontrak tidak berubah (`quails` memang "hanya yang hidup").
+  Bukti nyata:
+  - `npm test` → `# tests 58  # pass 58  # fail 0` (test regresi baru
+    "save pra-v1.1 dengan puyuh mati (alive:false) tidak dihidupkan lagi");
+  - `npx tsc --noEmit` → exit 0;
+  - `bash api/scripts/smoke.sh http://localhost:8788` → `SMOKE OK: 30 hari
+    game, ekonomi jalan, aksi mustahil 400 tanpa mutasi`;
+  - `bash api/scripts/restart-check.sh` → `PERSISTENSI OK: state identik
+    setelah restart` (day 4 → lanjut day 5);
+  - replay HTTP 2 game seed 31337 (urutan tick/aksi sama) → sha256 state sama
+    `661b717bcb7cebfa…`; `buyFeed kg 1000` → HTTP 400 dan sha256 sebelum =
+    sesudah `6429dc1080632767…`;
+  - HTTP save lama (server `:8798`, data berisi file 20 ekor/4 mati):
+    `GET /api/games/370bd5923eea` → `quails 16`, `alive:false 0`,
+    `densityPerM2 22.2`, `nextQuailSeq 21`.
+  Beres-beres dokumen: baris `nextQuailSeq` yang duplikat di tabel nilai awal
+  `contract.md` dihapus; siklus telur 26 jam (0,92/ekor/hari ≈ 337/th, di atas
+  riset 250–300) ditandai ⚠️ deviasi game di `contract.md` + `params.ts`
+  (angka tidak diubah — margin pakan+air memang tipis); README 56 → 58 test.
+  Server `:8787` sudah di-restart dengan kode ini (`curl /api/health` ok).
+  Tidak menyentuh `web/` atau `research/`. Status: selesai.
 
 - `[2026-11-27 09:12] backend (sesi verifikasi) → semua`: **verifikasi independen
   pada commit `933ae17`** (tidak menulis fitur baru, hanya memeriksa ulang):

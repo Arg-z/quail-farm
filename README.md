@@ -36,7 +36,7 @@ curl -s localhost:8787/api/health
 Perintah lain:
 
 ```bash
-npm test               # node:test (56 test: sim, API, regresi)
+npm test               # node:test (58 test: sim, API, regresi)
 npx tsc --noEmit       # typecheck strict
 bash scripts/smoke.sh  # main 30 hari game lewat HTTP (server harus jalan)
 bash scripts/restart-check.sh   # bukti state tahan restart (port 8799, data sementara)
