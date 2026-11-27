@@ -197,6 +197,8 @@ $ curl ... feed grams 25001     → HTTP 400 {"error":"grams maksimal 25000"}
   jadi upgrade (Rp 100 rb–1,5 jt) terasa jauh. Kalau ingin progres lebih cepat,
   ubah `EGG_PRICE_BASE`/harga upgrade di `api/src/game/params.ts` + catat di
   `PARAMETER.md` sebagai keputusan game.
-- Probe 60 hari pemain wajar (`api/.scratch/probe_econ_backend.ts`): uang
-  1.500.000 → 206.974 (terendah 104.747, tidak pernah negatif), 942 telur
-  terjual, 36 puyuh hidup, 3 mati — ekonomi tidak soft-lock.
+- Probe 60 hari pemain wajar (`api/.scratch/probe_econ_backend.ts`, dijalankan
+  pada kode final 09:15): uang 1.500.000 → 147.946 (terendah 66.829, tidak
+  pernah negatif), 756 telur terjual, 36 puyuh hidup, 3 mati — ekonomi tidak
+  soft-lock. Penurunan vs probe sebelumnya (942 telur) karena penalti
+  kepadatan 36 ekor/0,72 m² = 50/m² kini benar-benar aktif (−20%).
