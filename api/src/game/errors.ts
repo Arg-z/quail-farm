@@ -1,0 +1,10 @@
+/** Error yang aman dikirim ke client sebagai HTTP status + `{ error }`. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
