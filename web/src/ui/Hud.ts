@@ -9,7 +9,8 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 const WEATHER_ICON: Record<string, string> = { cerah: '☀️', panas: '🔥', hujan: '🌧️' };
 const WEATHER_TXT: Record<string, string> = { cerah: 'Cerah', panas: 'Panas', hujan: 'Hujan' };
-const TREND_TXT: Record<string, string> = { naik: '▲ naik', turun: '▼ turun', stabil: '● stabil' };
+const TREND_TXT: Record<string, string> = { naik: '▲', turun: '▼', stabil: '●' };
+const TREND_COLOR: Record<string, string> = { naik: 'up', turun: 'down', stabil: '' };
 const TIER_TXT = ['DOQ', 'Remaja', 'Petelur'];
 const ANCHOR_LABEL: Record<string, string> = {
   feeder: 'Tempat pakan — klik untuk isi',
@@ -35,7 +36,10 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="hud-top">
-        <div class="card brand"><span class="dot wait" data-k="dot"></span> Peternakan Puyuh</div>
+        <div class="card brand">
+          <span class="dot wait" data-k="dot"></span>
+          <div class="brand-text"><b>Peternakan Puyuh</b><small data-k="brandSub">menyambung…</small></div>
+        </div>
         <div class="card clock">
           <div>
             <div class="time" data-k="clock">Hari 1 · 06:00</div>
@@ -44,14 +48,19 @@ export class Hud {
           <span class="chip cerah" data-k="weather">☀️ Cerah 27°C</span>
         </div>
         <div class="card speed" data-k="speed">
-          <button data-sp="0" title="Jeda">⏸</button>
-          <button data-sp="1" class="active">1×</button>
-          <button data-sp="2">2×</button>
-          <button data-sp="4">4×</button>
+          <button data-sp="0" title="Jeda (Space)">⏸</button>
+          <button data-sp="1" class="active" title="Kecepatan normal (1)">1×</button>
+          <button data-sp="2" title="Kecepatan 2× (2)">2×</button>
+          <button data-sp="4" title="Kecepatan 4× (4)">4×</button>
+        </div>
+        <div class="card market">
+          <div class="price"><span class="ico">🥚</span><div><small>Telur</small><b><span data-k="eggPrice">–</span> <em data-k="eggTrend" class=""></em></b></div></div>
+          <div class="price"><span class="ico">🌾</span><div><small>Pakan</small><b data-k="feedPrice">–</b></div></div>
+          <div class="price"><span class="ico">🐣</span><div><small>DOQ</small><b data-k="doqPrice">–</b></div></div>
         </div>
         <div class="card money">
           <div class="val" data-k="money">Rp0</div>
-          <div class="sub" data-k="market">Telur – / Pakan –</div>
+          <div class="sub" data-k="revenue">Pendapatan hari ini –</div>
         </div>
       </div>
 
@@ -62,18 +71,18 @@ export class Hud {
       <div class="hud-bottom">
         <div class="card stats">
           <h3>Kondisi kandang</h3>
-          <div class="stat"><span class="label">Pakan</span><span class="bar"><i data-k="feedbar"></i></span><span class="num" data-k="feednum">–</span></div>
-          <div class="stat"><span class="label">Air minum</span><span class="bar"><i data-k="waterbar"></i></span><span class="num" data-k="waternum">–</span></div>
-          <div class="stat"><span class="label">Kotoran</span><span class="bar"><i data-k="manurebar"></i></span><span class="num" data-k="manurenum">–</span></div>
-          <div class="stat"><span class="label">Kepadatan</span><span class="bar"><i data-k="densitybar"></i></span><span class="num" data-k="densitynum">–</span></div>
+          <div class="stat"><span class="ico">🌾</span><span class="label">Pakan</span><span class="bar"><i data-k="feedbar"></i></span><span class="num" data-k="feednum">–</span></div>
+          <div class="stat"><span class="ico">💧</span><span class="label">Air minum</span><span class="bar"><i data-k="waterbar"></i></span><span class="num" data-k="waternum">–</span></div>
+          <div class="stat"><span class="ico">🧹</span><span class="label">Kotoran</span><span class="bar"><i data-k="manurebar"></i></span><span class="num" data-k="manurenum">–</span></div>
+          <div class="stat"><span class="ico">📏</span><span class="label">Kepadatan</span><span class="bar"><i data-k="densitybar"></i></span><span class="num" data-k="densitynum">–</span></div>
           <div class="kpi">
-            <div>Puyuh <b data-k="alive">–</b></div>
-            <div>Petelur <b data-k="layers">–</b></div>
-            <div>Telur hari ini <b data-k="eggsToday">–</b></div>
-            <div>Telur di kandang <b data-k="eggsCage">–</b></div>
-            <div>Egg tray <b data-k="eggsTray">–</b></div>
-            <div>Stok pakan <b data-k="feedStock">–</b></div>
-            <div>Stok air <b data-k="waterStock">–</b></div>
+            <div>🐦 Puyuh <b data-k="alive">–</b></div>
+            <div>🥚 Petelur <b data-k="layers">–</b></div>
+            <div>🧺 Telur hari ini <b data-k="eggsToday">–</b></div>
+            <div>🪹 Di kandang <b data-k="eggsCage">–</b></div>
+            <div>🗄️ Egg tray <b data-k="eggsTray">–</b></div>
+            <div>🏪 Stok pakan <b data-k="feedStock">–</b></div>
+            <div>🚰 Stok air <b data-k="waterStock">–</b></div>
           </div>
         </div>
       </div>
@@ -81,35 +90,63 @@ export class Hud {
       <div class="hud-right">
         <div class="card log" data-k="log"></div>
         <div class="card panel">
-          <h3>Pasar &amp; aksi</h3>
-          <div class="actions">
-            <button data-act="sellEggs" data-k="btnSell"><span>Jual telur</span><small>–</small></button>
-            <button data-act="buyFeed" data-k="btnFeed"><span>Beli pakan 5 kg</span><small>–</small></button>
-            <button data-act="buyWater" data-k="btnWater"><span>Beli air 10 L</span><small>–</small></button>
-            <button data-act="buyQuail" data-k="btnQuail"><span>Beli 10 DOQ</span><small>–</small></button>
-            <button data-act="feedHalf" data-k="btnFill" class="wide"><span>Isi pakan penuh</span><small>–</small></button>
-            <button data-act="collectEggs" data-k="btnCollect" class="wide"><span>Panen telur ke tray</span><small>–</small></button>
-            <button data-act="upgradeCage" data-k="btnUpCage" class="wide"><span>Upgrade kandang</span><small>–</small></button>
-            <button data-act="upgradeFeeder" data-k="btnUpFeeder"><span>Pakan</span><small>–</small></button>
-            <button data-act="upgradeDrinker" data-k="btnUpDrinker"><span>Tempat minum</span><small>–</small></button>
-            <button data-act="upgradeEggTray" data-k="btnUpTray"><span>Egg tray</span><small>–</small></button>
-            <button data-act="clean" data-k="btnClean"><span>Bersihkan</span><small>–</small></button>
+          <h3>Aksi</h3>
+
+          <div class="group">
+            <h4>Panen &amp; jual</h4>
+            <div class="actions two">
+              <button data-act="collectEggs" data-k="btnCollect" class="primary"><span>Panen telur</span><small>–</small></button>
+              <button data-act="sellEggs" data-k="btnSell"><span>Jual telur</span><small>–</small></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <h4>Perawatan</h4>
+            <div class="actions two">
+              <button data-act="feedHalf" data-k="btnFill"><span>🌾 Isi pakan</span><small>–</small></button>
+              <button data-act="waterFill" data-k="btnFillWater"><span>💧 Isi air</span><small>–</small></button>
+              <button data-act="clean" data-k="btnClean" class="wide"><span>🧹 Bersihkan kotoran</span><small>–</small></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <h4>Belanja</h4>
+            <div class="actions two">
+              <button data-act="buyFeed" data-k="btnFeed"><span>Pakan 5 kg</span><small>–</small></button>
+              <button data-act="buyWater" data-k="btnWater"><span>Air 10 L</span><small>–</small></button>
+              <button data-act="buyQuail" data-k="btnQuail" class="wide"><span>🐣 Beli 10 DOQ</span><small>–</small></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <h4>Upgrade <small class="lvl-hint">Lv 0–3</small></h4>
+            <div class="actions two">
+              <button data-act="upgradeCage" data-k="btnUpCage"><span>🏠 Kandang</span><small>–</small></button>
+              <button data-act="upgradeFeeder" data-k="btnUpFeeder"><span>🌾 Tempat pakan</span><small>–</small></button>
+              <button data-act="upgradeDrinker" data-k="btnUpDrinker"><span>💧 Tempat minum</span><small>–</small></button>
+              <button data-act="upgradeEggTray" data-k="btnUpTray"><span>🗄️ Egg tray</span><small>–</small></button>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="hover-tag" data-k="hover"></div>
-      <div class="hint" data-k="hint">Klik <b>tempat pakan</b>, <b>air</b>, <b>egg tray</b>, atau <b>nampan kotoran</b> di kandang</div>
+      <div class="hint" data-k="hint">Klik <b>tempat pakan</b>, <b>air</b>, <b>egg tray</b>, atau <b>nampan kotoran</b> di kandang · <b>Space</b> jeda · <b>1/2/4</b> kecepatan</div>
       <div class="card bird-card" data-k="bird"></div>
     `;
 
     const q = (sel: string) => root.querySelector(sel) as HTMLElement;
     this.el = {
       dot: q('[data-k="dot"]'),
+      brandSub: q('[data-k="brandSub"]'),
       clock: q('[data-k="clock"]'),
       weather: q('[data-k="weather"]'),
+      eggPrice: q('[data-k="eggPrice"]'),
+      eggTrend: q('[data-k="eggTrend"]'),
+      feedPrice: q('[data-k="feedPrice"]'),
+      doqPrice: q('[data-k="doqPrice"]'),
       money: q('[data-k="money"]'),
-      market: q('[data-k="market"]'),
+      revenue: q('[data-k="revenue"]'),
       banner: q('[data-k="banner"]'),
       splash: q('[data-k="splash"]'),
       splashText: q('[data-k="splashText"]'),
@@ -143,6 +180,7 @@ export class Hud {
       btnUpDrinker: q('[data-k="btnUpDrinker"]'),
       btnUpTray: q('[data-k="btnUpTray"]'),
       btnFill: q('[data-k="btnFill"]'),
+      btnFillWater: q('[data-k="btnFillWater"]'),
     };
     this.birdEl = q('[data-k="bird"]');
 
@@ -181,6 +219,12 @@ export class Hud {
             if (this.state) {
               const room = Math.max(0, this.state.feederCapacityGram - this.state.feederGram);
               this.h.onAction({ type: 'feed', payload: { grams: Math.min(room, this.state.feedGram) } });
+            }
+            break;
+          case 'waterFill':
+            if (this.state) {
+              const room = Math.max(0, this.state.drinkerCapacityMl - this.state.drinkerMl);
+              this.h.onAction({ type: 'water', payload: { ml: Math.min(room, this.state.waterMl) } });
             }
             break;
           case 'upgradeCage':
@@ -233,8 +277,8 @@ export class Hud {
       banner.classList.remove('show');
       banner.textContent = '';
     }
-    const brand = dot.parentElement as HTMLElement;
-    brand.title = status === 'online' ? `Server v${version}` : 'Server tidak tersambung';
+    this.el.brandSub.textContent =
+      status === 'online' ? `server v${version}` : status === 'connecting' ? 'menyambung…' : 'server offline';
   }
 
   render(st: GameState) {
@@ -249,7 +293,16 @@ export class Hud {
     chip.className = 'chip ' + w.kind;
     chip.textContent = `${WEATHER_ICON[w.kind] ?? '☀️'} ${WEATHER_TXT[w.kind] ?? w.kind} ${Math.round(w.tempC)}°C`;
 
+    // kartu pasar
+    this.el.eggPrice.textContent = `${rp(st.market.eggPricePerKg)}/kg`;
+    const trend = this.el.eggTrend;
+    trend.textContent = TREND_TXT[st.market.trend];
+    trend.className = TREND_COLOR[st.market.trend];
+    this.el.feedPrice.textContent = rp(st.market.feedPricePerKg);
+    this.el.doqPrice.textContent = rp(st.market.doqPrice);
+
     this.el.money.textContent = rp(st.money);
+    this.el.revenue.textContent = `Pendapatan hari ini ${rp(st.stats.revenueToday)}`;
     // Uang berdenyut saat berubah (jual telur = hijau, beli = merah).
     if (this.lastMoney >= 0 && st.money !== this.lastMoney) {
       const up = st.money > this.lastMoney;
@@ -261,7 +314,6 @@ export class Hud {
       }, 520);
     }
     this.lastMoney = st.money;
-    this.el.market.textContent = `Telur ${rp(st.market.eggPricePerKg)}/kg ${TREND_TXT[st.market.trend]} · Pakan ${rp(st.market.feedPricePerKg)}/kg`;
 
     const alive = st.quails.filter((q) => q.alive);
     const layers = alive.filter((q) => q.tier === 2).length;
@@ -296,22 +348,21 @@ export class Hud {
     this.el.feedStock.textContent = `${num(st.feedGram / 1000, 1)} kg`;
     this.el.waterStock.textContent = `${num(st.waterMl / 1000, 1)} L`;
 
-    // tombol dengan nilai
+    // tombol dengan nilai + alasan kalau tidak bisa dipakai
     const perEgg = (st.market.eggPricePerKg * EGG_WEIGHT_G) / 1000;
-    this.setBtn(this.el.btnSell, this.el.btnSell.querySelector('small')!, `${st.eggsInTray} butir ≈ ${rp(st.eggsInTray * perEgg)}`, st.eggsInTray <= 0);
-    this.setBtn(this.el.btnFeed, this.el.btnFeed.querySelector('small')!, rp(5 * st.market.feedPricePerKg), st.money < 5 * st.market.feedPricePerKg);
-    this.setBtn(this.el.btnWater, this.el.btnWater.querySelector('small')!, rp(10 * WATER_PRICE_PER_L), st.money < 10 * WATER_PRICE_PER_L);
-    this.setBtn(this.el.btnQuail, this.el.btnQuail.querySelector('small')!, rp(10 * st.market.doqPrice), st.money < 10 * st.market.doqPrice);
+    this.setBtn(this.el.btnSell, `${st.eggsInTray} butir ≈ ${rp(st.eggsInTray * perEgg)}`, st.eggsInTray <= 0, 'Tidak ada telur di egg tray');
+    this.setBtn(this.el.btnFeed, rp(5 * st.market.feedPricePerKg), st.money < 5 * st.market.feedPricePerKg, 'Uang tidak cukup');
+    this.setBtn(this.el.btnWater, rp(10 * WATER_PRICE_PER_L), st.money < 10 * WATER_PRICE_PER_L, 'Uang tidak cukup');
+    this.setBtn(this.el.btnQuail, rp(10 * st.market.doqPrice), st.money < 10 * st.market.doqPrice, 'Uang tidak cukup');
 
     const up = (target: keyof GameState['upgrades'], btn: HTMLElement) => {
       const lvl = st.upgrades[target];
-      const small = btn.querySelector('small')!;
       if (lvl >= 3) {
-        this.setBtn(btn, small, 'Lv 3 · maks', true);
+        this.setBtn(btn, 'Lv 3 · maks', true, 'Sudah level maksimum');
         return;
       }
       const price = UPGRADE_PRICE[target][lvl];
-      this.setBtn(btn, small, `Lv ${lvl} → ${lvl + 1} · ${rp(price)}`, st.money < price);
+      this.setBtn(btn, `Lv ${lvl} → ${lvl + 1} · ${rp(price)}`, st.money < price, 'Uang tidak cukup');
     };
     up('cage', this.el.btnUpCage);
     up('feeder', this.el.btnUpFeeder);
@@ -319,15 +370,17 @@ export class Hud {
     up('eggTray', this.el.btnUpTray);
 
     const room = Math.max(0, st.feederCapacityGram - st.feederGram);
-    this.setBtn(this.el.btnFill, this.el.btnFill.querySelector('small')!, `${Math.round(Math.min(room, st.feedGram))} g`, room < 1 || st.feedGram < 1);
+    this.setBtn(this.el.btnFill, `${Math.round(Math.min(room, st.feedGram))} g`, room < 1 || st.feedGram < 1, 'Tempat pakan penuh atau stok gudang habis');
+    const waterRoom = Math.max(0, st.drinkerCapacityMl - st.drinkerMl);
+    this.setBtn(this.el.btnFillWater, `${num(Math.min(waterRoom, st.waterMl) / 1000, 1)} L`, waterRoom < 1 || st.waterMl < 1, 'Tempat minum penuh atau stok gudang habis');
     const eggRoom = Math.max(0, st.eggTrayCapacity - st.eggsInTray);
     this.setBtn(
       this.el.btnCollect,
-      this.el.btnCollect.querySelector('small')!,
       `${Math.min(eggRoom, st.eggsInCage)} butir → tray`,
-      eggRoom < 1 || st.eggsInCage < 1
+      eggRoom < 1 || st.eggsInCage < 1,
+      'Tidak ada telur di kandang atau egg tray penuh'
     );
-    this.setBtn(this.el.btnClean, this.el.btnClean.querySelector('small')!, `${num(st.manureKg, 2)} kg`, st.manureKg < 0.05);
+    this.setBtn(this.el.btnClean, `${num(st.manureKg, 2)} kg`, st.manureKg < 0.05, 'Nampan masih bersih');
 
     // log: 4 terakhir, paling baru di atas
     const jam = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}.00`;
@@ -342,9 +395,11 @@ export class Hud {
     if (this.birdId) this.refreshBird(st);
   }
 
-  private setBtn(btn: HTMLElement, small: HTMLElement, text: string, disabled: boolean) {
+  private setBtn(btn: HTMLElement, text: string, disabled: boolean, why = '') {
+    const small = btn.querySelector('small')!;
     if (small.textContent !== text) small.textContent = text;
     (btn as HTMLButtonElement).disabled = disabled;
+    btn.title = disabled && why ? why : '';
   }
 
   toast(text: string, kind: 'info' | 'good' | 'bad' = 'info') {
@@ -404,13 +459,15 @@ export class Hud {
     const tier = TIER_TXT[q.tier] ?? 'Puyuh';
     const short = id.replace(/[^a-zA-Z0-9]/g, '').slice(-3).toUpperCase();
     const layIn = Math.max(0, QUAIL_LAY_AGE_DAYS - q.ageDays);
+    const meter = (label: string, v: number) =>
+      `<div class="row"><span>${label}</span><span class="mini"><i class="${v < 0.4 ? 'bad' : v < 0.7 ? 'warn' : ''}" style="width:${Math.round(v * 100)}%"></i></span><b>${pct(v)}</b></div>`;
     this.birdEl.innerHTML = `
       <h4>Puyuh #${short} <span class="pill">${tier}</span></h4>
-      <div class="row">Umur <b>${Math.round(q.ageDays)} hari</b></div>
-      <div class="row">Kenyang <b>${pct(q.hunger)}</b></div>
-      <div class="row">Haus <b>${pct(q.thirst)}</b></div>
-      <div class="row">Sehat <b>${pct(q.health)}</b></div>
-      <div class="row">${q.tier === 2 ? 'Progres telur' : 'Siap bertelur'} <b>${q.tier === 2 ? pct(q.eggProgress) : `${layIn} hari`}</b></div>
+      <div class="row head"><span>Umur</span><b>${Math.round(q.ageDays)} hari</b></div>
+      ${meter('Kenyang', q.hunger)}
+      ${meter('Haus', q.thirst)}
+      ${meter('Sehat', q.health)}
+      <div class="row"><span>${q.tier === 2 ? 'Progres telur' : 'Siap bertelur dalam'}</span><b>${q.tier === 2 ? pct(q.eggProgress) : `${layIn} hari`}</b></div>
     `;
     this.positionBird();
   }

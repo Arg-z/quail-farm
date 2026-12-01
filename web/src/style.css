@@ -1,15 +1,18 @@
 :root {
-  --cream: #fbf6ec;
-  --cream-2: #f2e9d8;
-  --ink: #43362a;
-  --ink-soft: #7a6a58;
-  --wood: #a97644;
-  --green: #6f8f45;
-  --green-soft: #a9c07a;
-  --amber: #d99a3f;
-  --red: #bd4a35;
-  --blue: #5d87a8;
-  --shadow: 0 10px 26px rgba(70, 50, 30, 0.18), 0 2px 6px rgba(70, 50, 30, 0.1);
+  --glass: rgba(24, 19, 13, 0.78);
+  --glass-2: rgba(38, 30, 20, 0.72);
+  --line: rgba(255, 226, 178, 0.14);
+  --line-strong: rgba(255, 226, 178, 0.26);
+  --ink: #f7efe2;
+  --ink-soft: #b9a98f;
+  --ink-faint: #8a7c66;
+  --amber: #f5b642;
+  --green: #8ec06c;
+  --green-deep: #5d9c4a;
+  --red: #e8705c;
+  --blue: #7fb3d5;
+  --radius: 14px;
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 * {
@@ -21,7 +24,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #cfe0e8;
+  background: #1a1510;
   color: var(--ink);
   font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -47,11 +50,12 @@ body {
 }
 
 #hud .card {
-  background: rgba(251, 246, 236, 0.93);
-  border: 1px solid rgba(122, 92, 58, 0.14);
-  border-radius: 16px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;
 }
 
@@ -62,8 +66,8 @@ body {
   left: 14px;
   right: 14px;
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: stretch;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -71,10 +75,24 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
-  font-weight: 700;
+  padding: 8px 16px;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-text b {
+  font-size: 14.5px;
+  font-weight: 800;
   letter-spacing: 0.2px;
-  font-size: 15px;
+}
+
+.brand-text small {
+  font-size: 10.5px;
+  color: var(--ink-faint);
 }
 
 .brand .dot {
@@ -82,21 +100,21 @@ body {
   height: 10px;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 0 4px rgba(111, 143, 69, 0.18);
+  box-shadow: 0 0 0 4px rgba(142, 192, 108, 0.2);
 }
 
 .brand .dot.off {
   background: var(--red);
-  box-shadow: 0 0 0 4px rgba(189, 74, 53, 0.18);
+  box-shadow: 0 0 0 4px rgba(232, 112, 92, 0.2);
 }
 
 .brand .dot.wait {
   background: var(--amber);
-  box-shadow: 0 0 0 4px rgba(217, 154, 63, 0.18);
+  box-shadow: 0 0 0 4px rgba(245, 182, 66, 0.2);
 }
 
 .clock {
-  padding: 10px 16px;
+  padding: 8px 16px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -104,55 +122,110 @@ body {
 
 .clock .time {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 16px;
+  letter-spacing: 0.2px;
 }
 
 .clock .date {
-  font-size: 11.5px;
-  color: var(--ink-soft);
-  margin-top: 1px;
+  font-size: 11px;
+  color: var(--ink-faint);
+  margin-top: 2px;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
-  background: var(--cream-2);
-  color: var(--ink);
+  font-weight: 700;
+  border: 1px solid var(--line-strong);
   white-space: nowrap;
 }
 
 .chip.cerah {
-  background: #fbeecb;
-  color: #8a6420;
+  background: rgba(245, 182, 66, 0.14);
+  color: #ffd98a;
 }
 
 .chip.panas {
-  background: #fbd9c2;
-  color: #a2452a;
+  background: rgba(232, 112, 92, 0.16);
+  color: #ffab94;
 }
 
 .chip.hujan {
-  background: #d7e4ef;
-  color: #3f6280;
+  background: rgba(127, 179, 213, 0.14);
+  color: #a9d4ef;
 }
 
+/* ---------- kartu pasar ---------- */
+.market {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 6px 4px;
+}
+
+.market .price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 14px;
+}
+
+.market .price + .price {
+  border-left: 1px solid var(--line);
+}
+
+.market .price .ico {
+  font-size: 16px;
+}
+
+.market .price small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.market .price b {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.market .price b em {
+  font-style: normal;
+  font-size: 10px;
+  margin-left: 2px;
+}
+
+.market .price b em.up {
+  color: var(--green);
+}
+
+.market .price b em.down {
+  color: var(--red);
+}
+
+/* ---------- uang ---------- */
 .money {
   margin-left: auto;
-  padding: 10px 18px;
+  padding: 8px 18px;
   text-align: right;
+  background: linear-gradient(135deg, rgba(245, 182, 66, 0.16), rgba(24, 19, 13, 0.8));
+  border-color: rgba(245, 182, 66, 0.3);
 }
 
 .money .val {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #3d6b3a;
+  color: var(--amber);
   display: inline-block;
   transform-origin: right center;
 }
@@ -160,12 +233,12 @@ body {
 /* Uang "berdenyut" saat berubah: hijau = masuk, merah = keluar. */
 .money .val.pulse-up {
   animation: moneypop 0.5s ease;
-  color: #2f7a35;
+  color: var(--green);
 }
 
 .money .val.pulse-down {
   animation: moneypop 0.5s ease;
-  color: #b0483c;
+  color: var(--red);
 }
 
 @keyframes moneypop {
@@ -175,16 +248,17 @@ body {
 }
 
 .money .sub {
-  font-size: 11.5px;
-  color: var(--ink-soft);
+  font-size: 11px;
+  color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
+  margin-top: 1px;
 }
 
 /* ---------- kontrol kecepatan ---------- */
 .speed {
   display: flex;
-  gap: 4px;
-  padding: 6px;
+  gap: 3px;
+  padding: 5px;
   align-items: center;
 }
 
@@ -196,18 +270,19 @@ body {
   font-weight: 700;
   font-size: 13px;
   padding: 6px 11px;
-  border-radius: 10px;
+  border-radius: 9px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
 .speed button:hover {
-  background: var(--cream-2);
+  background: rgba(255, 226, 178, 0.1);
+  color: var(--ink);
 }
 
 .speed button.active {
-  background: var(--wood);
-  color: #fff8ea;
+  background: var(--amber);
+  color: #221a0d;
 }
 
 /* ---------- banner offline ---------- */
@@ -222,7 +297,7 @@ body {
   color: #fff4ee;
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 8px 20px rgba(120, 30, 20, 0.3);
+  box-shadow: 0 8px 20px rgba(120, 30, 20, 0.4);
   opacity: 0;
   transition: opacity 0.25s, transform 0.25s;
   pointer-events: none;
@@ -243,7 +318,7 @@ body {
 .splash {
   position: absolute;
   inset: 0;
-  background: rgba(251, 246, 236, 0.94);
+  background: rgba(20, 16, 11, 0.94);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -265,8 +340,8 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 4px solid rgba(122, 92, 58, 0.18);
-  border-top-color: var(--wood);
+  border: 4px solid rgba(255, 226, 178, 0.12);
+  border-top-color: var(--amber);
   animation: spin 0.9s linear infinite;
 }
 
@@ -288,7 +363,7 @@ body {
 
 .stats {
   padding: 12px 14px 13px;
-  width: 246px;
+  width: 252px;
 }
 
 .stats h3,
@@ -298,19 +373,25 @@ body {
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--ink-faint);
 }
 
 .stat {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
   margin-bottom: 7px;
 }
 
+.stat .ico {
+  flex: 0 0 16px;
+  font-size: 12px;
+  text-align: center;
+}
+
 .stat .label {
-  flex: 0 0 74px;
+  flex: 0 0 66px;
   color: var(--ink-soft);
 }
 
@@ -318,7 +399,7 @@ body {
   flex: 1;
   height: 7px;
   border-radius: 99px;
-  background: rgba(122, 92, 58, 0.15);
+  background: rgba(255, 226, 178, 0.1);
   overflow: hidden;
 }
 
@@ -326,7 +407,7 @@ body {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: var(--green-soft);
+  background: var(--green);
   transition: width 0.35s ease, background 0.2s;
 }
 
@@ -339,33 +420,36 @@ body {
 }
 
 .stat .num {
-  flex: 0 0 74px;
+  flex: 0 0 82px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
 }
 
 .kpi {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
+  gap: 5px 10px;
   margin-top: 4px;
   padding-top: 9px;
-  border-top: 1px dashed rgba(122, 92, 58, 0.22);
+  border-top: 1px dashed var(--line-strong);
 }
 
 .kpi div {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ink-soft);
+  white-space: nowrap;
 }
 
 .kpi b {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  margin-left: 2px;
 }
 
-/* ---------- panel aksi kanan bawah ---------- */
+/* ---------- kolom kanan: log + aksi ---------- */
 .hud-right {
   position: absolute;
   right: 14px;
@@ -389,7 +473,9 @@ body {
 
 .log .line {
   color: var(--ink-soft);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-strong);
   /* Pesan penting ("kotoran menumpuk — amonia") tidak boleh dipotong satu
      baris; bungkus maksimal 2 baris supaya panel tetap pendek. */
   display: -webkit-box;
@@ -401,15 +487,19 @@ body {
 }
 
 .log .line b {
-  color: var(--ink);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  margin-right: 2px;
 }
 
 .log .line.warning {
-  color: #9b6a1f;
+  color: #ffce7a;
+  border-left-color: var(--amber);
 }
 
 .log .line.bad {
-  color: var(--red);
+  color: #ff9c8a;
+  border-left-color: var(--red);
 }
 
 .log .line.fresh {
@@ -430,26 +520,65 @@ body {
 .panel {
   padding: 12px 13px;
   width: 300px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 99px;
+}
+
+.group {
+  margin-bottom: 10px;
+}
+
+.group:last-child {
+  margin-bottom: 0;
+}
+
+.group h4 {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.group .lvl-hint {
+  font-weight: 600;
+  color: var(--ink-faint);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 6px;
 }
 
 .actions button {
-  border: 1px solid rgba(122, 92, 58, 0.2);
-  background: #fffdf7;
+  border: 1px solid var(--line);
+  background: var(--glass-2);
   color: var(--ink);
-  border-radius: 11px;
-  padding: 8px 9px;
+  border-radius: 10px;
+  padding: 7px 9px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   text-align: left;
-  transition: transform 0.08s, background 0.15s, box-shadow 0.15s;
+  transition: transform 0.08s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -457,28 +586,33 @@ body {
 
 .actions button small {
   font-weight: 500;
-  font-size: 10.5px;
-  color: var(--ink-soft);
+  font-size: 10px;
+  color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
 }
 
-.actions button:hover {
-  background: #fff;
-  box-shadow: 0 3px 10px rgba(70, 50, 30, 0.12);
+.actions button:hover:not(:disabled) {
+  background: rgba(255, 226, 178, 0.09);
+  border-color: var(--line-strong);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
 }
 
-.actions button:active {
+.actions button:active:not(:disabled) {
   transform: translateY(1px) scale(0.99);
 }
 
 .actions button:disabled {
-  opacity: 0.45;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
 .actions button.primary {
-  background: #ecf3e0;
-  border-color: rgba(111, 143, 69, 0.35);
+  background: linear-gradient(135deg, rgba(142, 192, 108, 0.28), rgba(93, 156, 74, 0.2));
+  border-color: rgba(142, 192, 108, 0.45);
+}
+
+.actions button.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(142, 192, 108, 0.4), rgba(93, 156, 74, 0.3));
 }
 
 .actions button.wide {
@@ -499,11 +633,13 @@ body {
   gap: 6px;
   align-items: center;
   pointer-events: none;
+  z-index: 20;
 }
 
 .toast {
-  background: rgba(67, 54, 42, 0.92);
-  color: #fdf6e9;
+  background: rgba(20, 16, 11, 0.92);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
   border-radius: 10px;
   padding: 7px 14px;
   font-size: 12.5px;
@@ -514,10 +650,12 @@ body {
 
 .toast.bad {
   background: rgba(150, 40, 28, 0.94);
+  border-color: rgba(255, 160, 140, 0.3);
 }
 
 .toast.good {
   background: rgba(74, 108, 45, 0.94);
+  border-color: rgba(180, 230, 150, 0.3);
 }
 
 @keyframes toastin {
@@ -539,8 +677,9 @@ body {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  background: rgba(67, 54, 42, 0.82);
-  color: #fdf6e9;
+  background: rgba(20, 16, 11, 0.85);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
   padding: 8px 15px;
   border-radius: 999px;
   font-size: 12px;
@@ -550,15 +689,16 @@ body {
 }
 
 .hint b {
-  color: #ffe1a6;
+  color: var(--amber);
 }
 
 .hover-tag {
   position: absolute;
   padding: 4px 9px;
   border-radius: 8px;
-  background: rgba(67, 54, 42, 0.9);
-  color: #fdf6e9;
+  background: rgba(20, 16, 11, 0.92);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
   font-size: 11.5px;
   font-weight: 600;
   pointer-events: none;
@@ -575,13 +715,14 @@ body {
 /* ---------- kartu info puyuh ---------- */
 .bird-card {
   position: absolute;
-  width: 218px;
+  width: 226px;
   padding: 11px 13px;
   font-size: 12px;
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 0.16s, transform 0.16s;
   pointer-events: none;
+  z-index: 15;
 }
 
 .bird-card.show {
@@ -590,7 +731,7 @@ body {
 }
 
 .bird-card h4 {
-  margin: 0 0 6px;
+  margin: 0 0 7px;
   font-size: 13px;
   display: flex;
   justify-content: space-between;
@@ -600,8 +741,15 @@ body {
 .bird-card .row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   color: var(--ink-soft);
-  margin-top: 3px;
+  margin-top: 4px;
+  gap: 6px;
+}
+
+.bird-card .row.head {
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--line-strong);
 }
 
 .bird-card .row b {
@@ -609,17 +757,50 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.bird-card .row .mini {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 226, 178, 0.1);
+  overflow: hidden;
+  max-width: 74px;
+}
+
+.bird-card .row .mini i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--green);
+}
+
+.bird-card .row .mini i.warn {
+  background: var(--amber);
+}
+
+.bird-card .row .mini i.bad {
+  background: var(--red);
+}
+
 .bird-card .pill {
   font-size: 10px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 99px;
-  background: var(--green-soft);
-  color: #33471f;
+  background: rgba(142, 192, 108, 0.2);
+  color: #b5dba0;
 }
 
 /* ---------- responsif ---------- */
+@media (max-width: 1100px) {
+  .market .price {
+    padding: 2px 9px;
+  }
+}
+
 @media (max-width: 900px) {
   .log {
+    display: none;
+  }
+  .market {
     display: none;
   }
   .stats {
@@ -633,10 +814,8 @@ body {
   }
 }
 
-/* Layar pendek (mis. jendela dashboard 780×437): tanpa ini panel aksi kanan
-   lebih tinggi dari viewport, jadi baris tombol teratas (Jual telur / Beli
-   pakan) terpotong di luar layar dan tidak bisa diklik. Padatkan, dan kalau
-   masih tidak muat biarkan panel bisa di-scroll. */
+/* Layar pendek (mis. jendela dashboard 780×437): padatkan, dan kalau masih
+   tidak muat biarkan panel bisa di-scroll. */
 @media (max-height: 640px) {
   .log {
     /* layar pendek: satu baris per entri, 4 entri = ~100 px */
@@ -656,7 +835,7 @@ body {
   .clock,
   .money,
   .speed {
-    padding: 6px 10px;
+    padding: 5px 10px;
   }
   .hud-bottom {
     left: 8px;
@@ -666,9 +845,6 @@ body {
     right: 8px;
     bottom: 8px;
     gap: 6px;
-    max-height: calc(100vh - 16px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   .stats {
     width: 196px;
@@ -679,10 +855,10 @@ body {
     font-size: 11.5px;
   }
   .stat .label {
-    flex-basis: 62px;
+    flex-basis: 56px;
   }
   .stat .num {
-    flex-basis: 62px;
+    flex-basis: 64px;
   }
   .kpi {
     gap: 3px 8px;
@@ -697,6 +873,9 @@ body {
   }
   .panel h3 {
     margin-bottom: 5px;
+  }
+  .group {
+    margin-bottom: 7px;
   }
   .actions {
     gap: 4px;

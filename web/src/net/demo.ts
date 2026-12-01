@@ -4,7 +4,7 @@
 // banner "server offline" selama modul ini aktif. Jangan dipakai diam-diam.
 // ---------------------------------------------------------------------------
 import type { Action, GameEvent, GameState, Quail } from '../types';
-import { EGG_WEIGHT_G, FEED_LAYER_G_PER_DAY, UPGRADE_PRICE, WATER_ML_PER_DAY, WATER_PRICE_PER_L } from '../types';
+import { EGG_WEIGHT_G, FEED_LAYER_G_PER_DAY, QUAIL_LAY_AGE_DAYS, UPGRADE_PRICE, WATER_ML_PER_DAY, WATER_PRICE_PER_L } from '../types';
 
 /** Kapasitas per level — tabel di shared/contract.md (L0..L3). */
 const CAP = {
@@ -86,6 +86,7 @@ export function demoTick(st: GameState, realSeconds: number, speed: number): Gam
   if (st.clock.paused || speed <= 0) return [];
   const events: GameEvent[] = [];
   const gameMinutes = realSeconds * speed * 48; // 1 hari = 30 detik nyata
+  st.clock.totalMinutes += gameMinutes;
   st.clock.minute += gameMinutes;
   while (st.clock.minute >= 60) {
     st.clock.minute -= 60;
@@ -97,6 +98,12 @@ export function demoTick(st: GameState, realSeconds: number, speed: number): Gam
     st.stats.eggsToday = 0;
     st.stats.revenueToday = 0;
     st.stats.feedUsedTodayGram = 0;
+    for (const q of st.quails) {
+      if (!q.alive) continue;
+      q.ageDays += 1;
+      if (q.ageDays >= QUAIL_LAY_AGE_DAYS) q.tier = 2;
+      else if (q.ageDays >= 14) q.tier = 1;
+    }
   }
   const hours = gameMinutes / 60;
   const alive = st.quails.filter((q) => q.alive);
@@ -148,7 +155,7 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
   const fail = (msg: string): never => {
     throw new Error(msg);
   };
-  const density = () => Math.round((st.quails.filter((q) => q.alive).length / (0.72 * (st.upgrades.cage + 2))) * 10) / 10;
+  const density = () => Math.round((st.quails.filter((q) => q.alive).length / (0.72 * (st.upgrades.cage + 1))) * 10) / 10;
   switch (a.type) {
     case 'feed': {
       const room = Math.max(0, st.feederCapacityGram - st.feederGram);
@@ -222,7 +229,7 @@ export function demoAct(st: GameState, a: Action): GameEvent[] {
           thirst: 0.8,
           health: 1,
           eggProgress: 0,
-          tier: 0,
+          tier: 1,
         });
       }
       st.nextQuailSeq += count;
